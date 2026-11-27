@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fôrblanding – Flatgård</title>
 <style>
-  :root { --grønn:#2f6b3a; --lys:#eef5ef; --grå:#666; }
+  :root { color-scheme:light; --grønn:#2f6b3a; --lys:#eef5ef; --grå:#666; }
   * { box-sizing:border-box; }
   body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; margin:0; background:#fafaf7; color:#222; }
   header { background:var(--grønn); color:#fff; padding:14px 18px; }
@@ -58,8 +58,9 @@
   <div class="knapper">
     <button onclick="lagreResept()">💾 Lagre resept</button>
     <button class="sek" onclick="nyResept()">＋ Ny resept</button>
-    <button class="sek" onclick="slettResept()">🗑 Slett resept</button>
+    <button class="sek" id="slettKnapp" onclick="slettResept()">🗑 Slett resept</button>
   </div>
+  <p class="hint" id="melding" aria-live="polite"></p>
 </section>
 
 <section class="ikke-utskrift">
@@ -121,7 +122,7 @@
   </table>
   <p class="varsel" id="varsel"></p>
   <div class="knapper ikke-utskrift">
-    <button class="sek" onclick="window.print()">🖨 Skriv ut</button>
+    <button class="sek" id="kopierKnapp" onclick="kopier()">📋 Kopier resultat</button>
   </div>
 </section>
 
@@ -140,7 +141,9 @@ const STANDARD = {
   antallDyr: 30, blandinger: 1, svinn: 3, modus: 'dyr', blanderKg: 2000,
 };
 
-let resepter = JSON.parse(localStorage.getItem(LAGER) || 'null') || [structuredClone(STANDARD)];
+let resepter;
+try { resepter = JSON.parse(localStorage.getItem(LAGER) || 'null'); } catch (e) {}
+if (!Array.isArray(resepter) || !resepter.length) resepter = [structuredClone(STANDARD)];
 let aktiv = 0;
 
 const $ = id => document.getElementById(id);
@@ -148,7 +151,16 @@ const tall = v => { const n = parseFloat(String(v).replace(',', '.')); return is
 const fmt = (n, d = 1) => n.toLocaleString('nb-NO', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 
-function lagre() { localStorage.setItem(LAGER, JSON.stringify(resepter)); }
+function lagre() { try { localStorage.setItem(LAGER, JSON.stringify(resepter)); } catch (e) {} }
+let meldingTimer;
+function melding(t) { $('melding').textContent = t; clearTimeout(meldingTimer); meldingTimer = setTimeout(() => $('melding').textContent = '', 4000); }
+function kopier() {
+  const linjer = [$('resultatTittel').textContent, ...[...$('resultat').querySelectorAll('tbody tr')]
+    .map(tr => [...tr.cells].map(c => c.textContent.trim()).join('\t'))];
+  navigator.clipboard.writeText(linjer.join('\n')).then(
+    () => { $('kopierKnapp').textContent = '✓ Kopiert'; setTimeout(() => $('kopierKnapp').textContent = '📋 Kopier resultat', 2000); },
+    () => { $('kopierKnapp').textContent = 'Kunne ikke kopiere'; });
+}
 
 function visReseptvalg() {
   $('reseptvalg').innerHTML = resepter.map((r, i) =>
@@ -259,15 +271,21 @@ function beregn() {
 
 function lagreResept() {
   lesSkjema();
-  if (!resepter[aktiv].navn) { alert('Gi resepten et navn først.'); $('reseptnavn').focus(); return; }
-  lagre(); visReseptvalg(); alert('Resepten er lagret.');
+  if (!resepter[aktiv].navn) { melding('Gi resepten et navn først.'); $('reseptnavn').focus(); return; }
+  lagre(); visReseptvalg(); melding('Resepten er lagret.');
 }
 function nyResept() {
   resepter.push({ ...structuredClone(STANDARD), navn: 'Ny resept', ingredienser: [{ navn: '', kg: '', ts: '' }] });
   aktiv = resepter.length - 1; lagre(); lastInn();
 }
 function slettResept() {
-  if (!confirm(`Slette «${resepter[aktiv].navn}»?`)) return;
+  const k = $('slettKnapp');
+  if (!k.dataset.bekreft) {
+    k.dataset.bekreft = '1'; k.textContent = 'Trykk igjen for å slette';
+    setTimeout(() => { delete k.dataset.bekreft; k.textContent = '🗑 Slett resept'; }, 3000);
+    return;
+  }
+  delete k.dataset.bekreft; k.textContent = '🗑 Slett resept';
   resepter.splice(aktiv, 1);
   if (!resepter.length) resepter.push(structuredClone(STANDARD));
   aktiv = 0; lagre(); lastInn();
