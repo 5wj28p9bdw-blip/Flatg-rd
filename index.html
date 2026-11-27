@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fôrblanding – Flatgård</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f6b3a">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fôrblanding">
 <style>
   :root { color-scheme:light; --grønn:#2f6b3a; --lys:#eef5ef; --grå:#666; }
   * { box-sizing:border-box; }
@@ -296,6 +302,9 @@ document.querySelector('main').addEventListener('input', e => {
   if (e.target.id !== 'reseptvalg') { beregn(); if (e.target.id === 'reseptnavn') visReseptvalg(); }
 });
 lastInn();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
