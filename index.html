@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fôrblanding – Flatgård</title>
+<style>
+  :root { --grønn:#2f6b3a; --lys:#eef5ef; --grå:#666; }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; margin:0; background:#fafaf7; color:#222; }
+  header { background:var(--grønn); color:#fff; padding:14px 18px; }
+  header h1 { margin:0; font-size:1.3rem; }
+  main { max-width:900px; margin:0 auto; padding:14px; }
+  section { background:#fff; border:1px solid #ddd; border-radius:10px; padding:14px; margin-bottom:14px; }
+  h2 { font-size:1.05rem; margin:0 0 10px; color:var(--grønn); }
+  label { display:block; font-size:.85rem; color:var(--grå); margin-bottom:3px; }
+  input, select { font-size:1rem; padding:8px; border:1px solid #bbb; border-radius:6px; width:100%; }
+  .rad { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:6px 5px; text-align:left; border-bottom:1px solid #eee; }
+  th { font-size:.8rem; color:var(--grå); font-weight:600; }
+  td.tall, th.tall { text-align:right; font-variant-numeric:tabular-nums; }
+  #ingredienser input { padding:6px; }
+  button { font-size:.95rem; padding:8px 14px; border:0; border-radius:6px; background:var(--grønn); color:#fff; cursor:pointer; }
+  button.sek { background:#e4e4e4; color:#222; }
+  button.slett { background:none; color:#b33; font-size:1.2rem; padding:4px 8px; }
+  .knapper { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  #resultat td, #resultat th { font-size:1.05rem; }
+  #resultat tr.sum td { font-weight:700; border-top:2px solid #333; }
+  .stort { font-size:1.6rem; font-weight:700; color:var(--grønn); }
+  .info { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px; }
+  .info div { background:var(--lys); border-radius:8px; padding:10px; }
+  .info small { color:var(--grå); display:block; }
+  .varsel { color:#b33; font-size:.9rem; }
+  .hint { font-size:.85rem; color:var(--grå); }
+  @media print {
+    header, .ikke-utskrift { display:none !important; }
+    section { border:0; }
+  }
+</style>
+</head>
+<body>
+<header><h1>🐄 Fôrblanding – kalkulator</h1></header>
+<main>
+
+<section class="ikke-utskrift">
+  <h2>Resept</h2>
+  <div class="rad">
+    <div>
+      <label for="reseptvalg">Lagrede resepter</label>
+      <select id="reseptvalg"></select>
+    </div>
+    <div>
+      <label for="reseptnavn">Navn på resept</label>
+      <input id="reseptnavn" placeholder="f.eks. Melkekyr vinter">
+    </div>
+  </div>
+  <div class="knapper">
+    <button onclick="lagreResept()">💾 Lagre resept</button>
+    <button class="sek" onclick="nyResept()">＋ Ny resept</button>
+    <button class="sek" onclick="slettResept()">🗑 Slett resept</button>
+  </div>
+</section>
+
+<section class="ikke-utskrift">
+  <h2>Ingredienser (per dyr per dag)</h2>
+  <table id="ingredienser">
+    <thead><tr>
+      <th>Fôrmiddel</th>
+      <th class="tall">kg/dyr/dag</th>
+      <th class="tall">Tørrstoff %</th>
+      <th></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="knapper">
+    <button class="sek" onclick="leggTilRad()">＋ Legg til fôrmiddel</button>
+  </div>
+  <p class="hint">Tørrstoff % er valgfritt – fyll inn for å få tørrstoffopptak per dyr.</p>
+</section>
+
+<section class="ikke-utskrift">
+  <h2>Blanding</h2>
+  <div class="rad">
+    <div>
+      <label for="modus">Regn ut etter</label>
+      <select id="modus">
+        <option value="dyr">Antall dyr</option>
+        <option value="kg">Fast mengde i blanderen (kg)</option>
+      </select>
+    </div>
+    <div id="feltDyr">
+      <label for="antallDyr">Antall dyr</label>
+      <input id="antallDyr" type="number" min="0" step="1" value="30">
+    </div>
+    <div id="feltKg" hidden>
+      <label for="blanderKg">Total kg i blanderen</label>
+      <input id="blanderKg" type="number" min="0" step="10" value="2000">
+    </div>
+    <div id="feltBlandinger">
+      <label for="blandinger">Blandinger per dag</label>
+      <input id="blandinger" type="number" min="1" step="1" value="1">
+    </div>
+    <div id="feltSvinn">
+      <label for="svinn">Ekstra / svinn %</label>
+      <input id="svinn" type="number" min="0" step="1" value="3">
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 id="resultatTittel">Resultat</h2>
+  <div class="info" id="nokkeltall"></div>
+  <table id="resultat">
+    <thead><tr>
+      <th>Fôrmiddel</th>
+      <th class="tall">Andel %</th>
+      <th class="tall">kg i blanderen</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="varsel" id="varsel"></p>
+  <div class="knapper ikke-utskrift">
+    <button class="sek" onclick="window.print()">🖨 Skriv ut</button>
+  </div>
+</section>
+
+</main>
+
+<script>
+const LAGER = 'forblanding_resepter_v1';
+const STANDARD = {
+  navn: 'Eksempel melkeku',
+  ingredienser: [
+    { navn: 'Surfôr (rundball)', kg: 40, ts: 35 },
+    { navn: 'Kraftfôr',          kg: 8,  ts: 88 },
+    { navn: 'Høy',               kg: 2,  ts: 85 },
+    { navn: 'Mineraler',         kg: 0.2, ts: 95 },
+  ],
+  antallDyr: 30, blandinger: 1, svinn: 3, modus: 'dyr', blanderKg: 2000,
+};
+
+let resepter = JSON.parse(localStorage.getItem(LAGER) || 'null') || [structuredClone(STANDARD)];
+let aktiv = 0;
+
+const $ = id => document.getElementById(id);
+const tall = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
+const fmt = (n, d = 1) => n.toLocaleString('nb-NO', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+
+function lagre() { localStorage.setItem(LAGER, JSON.stringify(resepter)); }
+
+function visReseptvalg() {
+  $('reseptvalg').innerHTML = resepter.map((r, i) =>
+    `<option value="${i}" ${i === aktiv ? 'selected' : ''}>${esc(r.navn || 'Uten navn')}</option>`).join('');
+}
+
+function lastInn() {
+  const r = resepter[aktiv];
+  $('reseptnavn').value = r.navn;
+  $('antallDyr').value = r.antallDyr;
+  $('blandinger').value = r.blandinger;
+  $('svinn').value = r.svinn;
+  $('modus').value = r.modus || 'dyr';
+  $('blanderKg').value = r.blanderKg ?? 2000;
+  const tb = $('ingredienser').querySelector('tbody');
+  tb.innerHTML = '';
+  r.ingredienser.forEach(ing => leggTilRad(ing, false));
+  visReseptvalg();
+  beregn();
+}
+
+function leggTilRad(ing = { navn: '', kg: '', ts: '' }, fokus = true) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="navn" value="${esc(ing.navn)}" placeholder="Navn"></td>
+    <td><input class="kg" type="number" step="0.1" min="0" inputmode="decimal" value="${ing.kg}" style="text-align:right"></td>
+    <td><input class="ts" type="number" step="1" min="0" max="100" inputmode="decimal" value="${ing.ts}" style="text-align:right"></td>
+    <td><button class="slett" title="Fjern">✕</button></td>`;
+  tr.querySelector('.slett').onclick = () => { tr.remove(); beregn(); };
+  $('ingredienser').querySelector('tbody').appendChild(tr);
+  if (fokus) tr.querySelector('.navn').focus();
+  beregn();
+}
+
+function lesSkjema() {
+  const r = resepter[aktiv];
+  r.navn = $('reseptnavn').value.trim();
+  r.antallDyr = tall($('antallDyr').value);
+  r.blandinger = Math.max(1, tall($('blandinger').value));
+  r.svinn = tall($('svinn').value);
+  r.modus = $('modus').value;
+  r.blanderKg = tall($('blanderKg').value);
+  r.ingredienser = [...$('ingredienser').querySelectorAll('tbody tr')].map(tr => ({
+    navn: tr.querySelector('.navn').value,
+    kg: tr.querySelector('.kg').value,
+    ts: tr.querySelector('.ts').value,
+  }));
+  return r;
+}
+
+function beregn() {
+  const r = lesSkjema();
+  const ings = r.ingredienser.filter(i => tall(i.kg) > 0);
+  const kgPerDyr = ings.reduce((s, i) => s + tall(i.kg), 0);
+  const harTs = ings.some(i => tall(i.ts) > 0);
+  const tsPerDyr = ings.reduce((s, i) => s + tall(i.kg) * tall(i.ts) / 100, 0);
+  const tb = $('resultat').querySelector('tbody');
+  $('varsel').textContent = '';
+  $('feltDyr').hidden = r.modus !== 'dyr';
+  $('feltBlandinger').hidden = r.modus !== 'dyr';
+  $('feltSvinn').hidden = r.modus !== 'dyr';
+  $('feltKg').hidden = r.modus !== 'kg';
+
+  if (kgPerDyr <= 0) {
+    tb.innerHTML = ''; $('nokkeltall').innerHTML = '';
+    $('varsel').textContent = 'Legg inn minst ett fôrmiddel med kg per dyr.';
+    return;
+  }
+
+  let faktor, info;
+  if (r.modus === 'dyr') {
+    // kg per blanding = kg/dyr/dag × antall dyr × (1 + svinn) / blandinger
+    faktor = r.antallDyr * (1 + r.svinn / 100) / r.blandinger;
+    const totalBlanding = kgPerDyr * faktor;
+    info = [
+      ['Per blanding', fmt(totalBlanding, 0) + ' kg', true],
+      ['Per dag totalt', fmt(totalBlanding * r.blandinger, 0) + ' kg'],
+      ['Per dyr per dag', fmt(kgPerDyr, 1) + ' kg'],
+    ];
+    $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.antallDyr, 0)} dyr` +
+      (r.blandinger > 1 ? `, ${fmt(r.blandinger, 0)} blandinger/dag` : '');
+  } else {
+    faktor = r.blanderKg / kgPerDyr;
+    info = [
+      ['I blanderen', fmt(r.blanderKg, 0) + ' kg', true],
+      ['Rekker til', fmt(faktor, 1) + ' dyr-dager'],
+      ['Per dyr per dag', fmt(kgPerDyr, 1) + ' kg'],
+    ];
+    $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.blanderKg, 0)} kg i blanderen`;
+  }
+  if (harTs) {
+    info.push(['Tørrstoff per dyr', fmt(tsPerDyr, 1) + ' kg TS']);
+    info.push(['TS % i blandingen', fmt(tsPerDyr / kgPerDyr * 100, 1) + ' %']);
+  }
+  $('nokkeltall').innerHTML = info.map(([t, v, stor]) =>
+    `<div><small>${t}</small><span class="${stor ? 'stort' : ''}">${v}</span></div>`).join('');
+
+  let sum = 0;
+  tb.innerHTML = ings.map(i => {
+    const kg = tall(i.kg) * faktor; sum += kg;
+    const d = kg < 10 ? 1 : 0;
+    return `<tr><td>${esc(i.navn || '(uten navn)')}</td>
+      <td class="tall">${fmt(tall(i.kg) / kgPerDyr * 100, 1)}</td>
+      <td class="tall"><b>${fmt(kg, d)}</b></td></tr>`;
+  }).join('') + `<tr class="sum"><td>Totalt</td><td class="tall">100,0</td><td class="tall">${fmt(sum, 0)}</td></tr>`;
+  lagre();
+}
+
+function lagreResept() {
+  lesSkjema();
+  if (!resepter[aktiv].navn) { alert('Gi resepten et navn først.'); $('reseptnavn').focus(); return; }
+  lagre(); visReseptvalg(); alert('Resepten er lagret.');
+}
+function nyResept() {
+  resepter.push({ ...structuredClone(STANDARD), navn: 'Ny resept', ingredienser: [{ navn: '', kg: '', ts: '' }] });
+  aktiv = resepter.length - 1; lagre(); lastInn();
+}
+function slettResept() {
+  if (!confirm(`Slette «${resepter[aktiv].navn}»?`)) return;
+  resepter.splice(aktiv, 1);
+  if (!resepter.length) resepter.push(structuredClone(STANDARD));
+  aktiv = 0; lagre(); lastInn();
+}
+
+$('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
+document.querySelector('main').addEventListener('input', e => {
+  if (e.target.id !== 'reseptvalg') { beregn(); if (e.target.id === 'reseptnavn') visReseptvalg(); }
+});
+lastInn();
+</script>
+</body>
+</html>
