@@ -7,6 +7,10 @@ const KODE_NØKKEL = 'forblanding_gardskode';
 const TEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // uten 0/O og 1/I
 const status = t => { $('synkStatus').textContent = t; };
 
+// JSON med sorterte nøkler, så rekkefølgen Firestore returnerer feltene i ikke teller som en endring.
+const stabil = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+
 function lesKode() { try { return localStorage.getItem(KODE_NØKKEL); } catch { return null; } }
 function lagreKode(k) { try { k ? localStorage.setItem(KODE_NØKKEL, k) : localStorage.removeItem(KODE_NØKKEL); } catch {} }
 function nyKode() {
@@ -33,7 +37,7 @@ if (!config) {
   const app = initializeApp(config);
   let db;
   try {
-    db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+    db = fs.initializeFirestore(app, { experimentalForceLongPolling: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
   } catch { db = fs.getFirestore(app); }
 
   let kode = lesKode();
@@ -46,7 +50,7 @@ if (!config) {
   async function send() {
     if (!kode) return;
     const data = window.app.hent();
-    const json = JSON.stringify(data);
+    const json = stabil(data);
     if (json === sistKjent) return;
     sistKjent = json;
     status('Lagrer …');
@@ -67,10 +71,10 @@ if (!config) {
         return;
       }
       const r = snap.data().resepter;
-      const json = JSON.stringify(r);
+      const json = stabil(r);
       if (!m.hasPendingWrites && json !== sistKjent) {
         sistKjent = json;
-        if (json !== JSON.stringify(window.app.hent())) window.app.sett(r);
+        if (json !== stabil(window.app.hent())) window.app.sett(r);
       }
       status(m.hasPendingWrites ? 'Venter på nett – endringer sendes når du får dekning.'
         : m.fromCache ? 'Uten nett – viser sist lagrede versjon.'
