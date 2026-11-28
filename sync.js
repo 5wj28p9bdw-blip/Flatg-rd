@@ -1,0 +1,125 @@
+// Synkroniserer oppskriftene mellom enheter via Firebase Firestore.
+// Alle enheter med samme gårdskode deler ett dokument: garder/<kode>.
+import config from './firebase-config.js';
+
+const $ = id => document.getElementById(id);
+const KODE_NØKKEL = 'forblanding_gardskode';
+const TEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // uten 0/O og 1/I
+const status = t => { $('synkStatus').textContent = t; };
+
+function lesKode() { try { return localStorage.getItem(KODE_NØKKEL); } catch { return null; } }
+function lagreKode(k) { try { k ? localStorage.setItem(KODE_NØKKEL, k) : localStorage.removeItem(KODE_NØKKEL); } catch {} }
+function nyKode() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  const t = [...b].map(x => TEGN[x % 32]).join('');
+  return t.match(/.{4}/g).join('-');
+}
+function renskKode(k) {
+  const t = String(k || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return t.length === 16 && [...t].every(c => TEGN.includes(c)) ? t.match(/.{4}/g).join('-') : null;
+}
+function visTilstand(kode) {
+  $('synkAv').hidden = !!kode;
+  $('synkPa').hidden = !kode;
+  $('kodeVis').textContent = kode || '';
+}
+
+if (!config) {
+  status('Synkronisering er ikke satt opp ennå. Oppskriftene lagres bare på denne enheten.');
+} else {
+  const V = '10.14.1';
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const app = initializeApp(config);
+  let db;
+  try {
+    db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+  } catch { db = fs.getFirestore(app); }
+
+  let kode = lesKode();
+  let avmeld = null;
+  let sistKjent = null;   // JSON av siste versjon vi har sendt eller mottatt
+  let timer = null;
+
+  const dok = () => fs.doc(db, 'garder', kode);
+
+  async function send() {
+    if (!kode) return;
+    const data = window.app.hent();
+    const json = JSON.stringify(data);
+    if (json === sistKjent) return;
+    sistKjent = json;
+    status('Lagrer …');
+    try {
+      await fs.setDoc(dok(), { resepter: JSON.parse(json), oppdatert: fs.serverTimestamp() });
+    } catch (e) {
+      status('Kunne ikke lagre i skyen: ' + (e.code || e.message));
+    }
+  }
+
+  function lytt(førsteGang) {
+    avmeld?.();
+    avmeld = fs.onSnapshot(dok(), { includeMetadataChanges: true }, snap => {
+      const m = snap.metadata;
+      if (!snap.exists()) {
+        if (!m.fromCache && førsteGang !== 'koble') send();   // nytt dokument: last opp det vi har
+        else if (!m.fromCache) status('Fant ingen data for denne koden ennå. Det du lagrer her, deles nå.');
+        return;
+      }
+      const r = snap.data().resepter;
+      const json = JSON.stringify(r);
+      if (!m.hasPendingWrites && json !== sistKjent) {
+        sistKjent = json;
+        if (json !== JSON.stringify(window.app.hent())) window.app.sett(r);
+      }
+      status(m.hasPendingWrites ? 'Venter på nett – endringer sendes når du får dekning.'
+        : m.fromCache ? 'Uten nett – viser sist lagrede versjon.'
+        : '✓ Synkronisert. Endringer vises på alle enheter med samme gårdskode.');
+    }, e => status('Feil ved synkronisering: ' + (e.code || e.message)));
+  }
+
+  window.synk = {
+    endret() { if (!kode) return; clearTimeout(timer); timer = setTimeout(send, 800); },
+    start() {
+      kode = nyKode(); lagreKode(kode); sistKjent = null;
+      visTilstand(kode); lytt('start');
+    },
+    koble(inn) {
+      const k = renskKode(inn);
+      if (!k) { status('Ugyldig kode. Den skal ha 16 tegn, f.eks. ABCD-EFGH-JKLM-NPQR.'); return; }
+      kode = k; lagreKode(kode); sistKjent = null;
+      $('kodeInn').value = '';
+      visTilstand(kode); status('Kobler til …'); lytt('koble');
+    },
+    frakoble() {
+      const b = $('frakobleKnapp');
+      if (!b.dataset.bekreft) {
+        b.dataset.bekreft = '1'; b.textContent = 'Trykk igjen for å koble fra';
+        setTimeout(() => { delete b.dataset.bekreft; b.textContent = 'Koble fra denne enheten'; }, 3000);
+        return;
+      }
+      delete b.dataset.bekreft; b.textContent = 'Koble fra denne enheten';
+      avmeld?.(); avmeld = null; kode = null; lagreKode(null);
+      visTilstand(null);
+      status('Frakoblet. Oppskriftene ligger fortsatt på denne enheten, men deles ikke lenger.');
+    },
+    async del() {
+      const tekst = `Gårdskode for Fôrblanding-appen: ${kode}\nÅpne appen, gå til «Synkronisering» og skriv inn koden.\n${location.origin + location.pathname}?gard=${kode}`;
+      try { if (navigator.share) { await navigator.share({ text: tekst }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(tekst); $('delKnapp').textContent = '✓ Kopiert'; }
+      catch { $('delKnapp').textContent = 'Kunne ikke dele'; }
+      setTimeout(() => $('delKnapp').textContent = '📤 Del kode', 2000);
+    },
+  };
+
+  // Lenke med ?gard=KODE kobler til automatisk
+  const fraLenke = renskKode(new URLSearchParams(location.search).get('gard'));
+  if (fraLenke && fraLenke !== kode) {
+    history.replaceState(null, '', location.pathname);
+    window.synk.koble(fraLenke);
+  } else {
+    visTilstand(kode);
+    if (kode) { status('Kobler til …'); lytt('start'); }
+    else status('Synkronisering er av. Oppskriftene lagres bare på denne enheten.');
+  }
+}

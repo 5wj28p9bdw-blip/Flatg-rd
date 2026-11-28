@@ -69,6 +69,30 @@
   <p class="hint" id="melding" aria-live="polite"></p>
 </section>
 
+<section class="ikke-utskrift" id="synk">
+  <h2>Synkronisering mellom enheter</h2>
+  <p id="synkStatus" class="hint">Laster …</p>
+  <div id="synkAv" hidden>
+    <div class="knapper">
+      <button onclick="window.synk?.start()">Slå på synkronisering</button>
+    </div>
+    <p class="hint" style="margin-top:12px">Har du allerede slått det på på en annen enhet? Skriv inn gårdskoden derfra:</p>
+    <div class="rad">
+      <div><label for="kodeInn">Gårdskode</label>
+        <input id="kodeInn" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div class="knapper"><button class="sek" onclick="window.synk?.koble($('kodeInn').value)">Koble til</button></div>
+  </div>
+  <div id="synkPa" hidden>
+    <label>Gårdskode (skriv denne inn på den andre enheten)</label>
+    <p class="stort" id="kodeVis" style="margin:2px 0 8px;letter-spacing:.05em;user-select:all"></p>
+    <div class="knapper">
+      <button class="sek" id="delKnapp" onclick="window.synk?.del()">📤 Del kode</button>
+      <button class="sek" id="frakobleKnapp" onclick="window.synk?.frakoble()">Koble fra denne enheten</button>
+    </div>
+  </div>
+</section>
+
 <section class="ikke-utskrift">
   <h2>Ingredienser (per dyr per dag)</h2>
   <table id="ingredienser">
@@ -157,7 +181,30 @@ const tall = v => { const n = parseFloat(String(v).replace(',', '.')); return is
 const fmt = (n, d = 1) => n.toLocaleString('nb-NO', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 
-function lagre() { try { localStorage.setItem(LAGER, JSON.stringify(resepter)); } catch (e) {} }
+function lagre() {
+  try { localStorage.setItem(LAGER, JSON.stringify(resepter)); } catch (e) {}
+  window.synk?.endret?.();
+}
+// Brukes av sync.js
+window.app = {
+  hent: () => resepter,
+  sett(nye) {
+    if (!Array.isArray(nye) || !nye.length) return;
+    const bruk = () => {
+      const navn = resepter[aktiv]?.navn;
+      resepter = nye;
+      const i = resepter.findIndex(r => r.navn === navn);
+      aktiv = i >= 0 ? i : Math.min(aktiv, resepter.length - 1);
+      try { localStorage.setItem(LAGER, JSON.stringify(resepter)); } catch (e) {}
+      lastInn();
+    };
+    // Ikke bytt ut skjemaet mens du skriver – vent til du er ferdig med feltet.
+    const a = document.activeElement;
+    if (a && a.matches('main input, main select') && a.id !== 'kodeInn') {
+      a.addEventListener('blur', () => setTimeout(bruk, 50), { once: true });
+    } else bruk();
+  },
+};
 let meldingTimer;
 function melding(t) { $('melding').textContent = t; clearTimeout(meldingTimer); meldingTimer = setTimeout(() => $('melding').textContent = '', 4000); }
 function kopier() {
@@ -306,5 +353,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
+<script type="module" src="sync.js"></script>
+<script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>
 </html>
