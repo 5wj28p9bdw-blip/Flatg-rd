@@ -43,9 +43,11 @@
   .lite { display:block; font-size:.8rem; color:var(--grå); font-weight:400; }
 
   /* Ingredienser: én rad per fôrmiddel */
-  .ing-hode, .ing { display:grid; grid-template-columns:62px 1fr 92px 82px 92px 36px; gap:6px; align-items:center; }
+  .ing-hode, .ing { display:grid; grid-template-columns:62px 1fr 86px 66px 112px 92px 36px; gap:6px; align-items:center; }
   .ing-hode { font-size:.8rem; color:var(--grå); font-weight:600; padding:0 0 4px; }
-  .ing-hode span:nth-child(n+3) { text-align:right; }
+  .ing-hode span:nth-child(3), .ing-hode span:nth-child(4), .ing-hode span:nth-child(6) { text-align:right; }
+  .ing select { padding:6px 4px; }
+  .ing .per.skjult { visibility:hidden; }
   .ing { padding:6px 0; border-bottom:1px solid #eee; }
   .ing input { padding:6px; }
   .ing input[type=number] { text-align:right; }
@@ -53,9 +55,9 @@
   .ing .felt > span { display:none; }
   @media (max-width:600px) {
     .ing-hode { display:none; }
-    .ing { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-areas:"navn navn navn" "kg ts ball" "flytt . slett"; row-gap:4px; padding:10px 0; }
+    .ing { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-areas:"navn navn navn" "kg ts enhet" "flytt per slett"; row-gap:4px; padding:10px 0; }
     .ing .navn-felt { grid-area:navn; } .ing .kg-felt { grid-area:kg; } .ing .ts-felt { grid-area:ts; }
-    .ing .ball-felt { grid-area:ball; } .ing .flytt { grid-area:flytt; } .ing .slett { grid-area:slett; justify-self:end; }
+    .ing .enhet-felt { grid-area:enhet; } .ing .per-felt { grid-area:per; } .ing .flytt { grid-area:flytt; } .ing .slett { grid-area:slett; justify-self:end; }
     .ing .felt > span { display:block; font-size:.75rem; color:var(--grå); }
   }
 
@@ -105,13 +107,13 @@
 <section class="ikke-utskrift">
   <h2>Ingredienser (per dyr per dag)</h2>
   <p class="hint" style="margin-top:0">Rekkefølgen er den du fyller blanderen i – bruk pilene for å flytte.</p>
-  <div class="ing-hode"><span></span><span>Fôrmiddel</span><span>kg/dyr/dag</span><span>TS %</span><span>kg per ball</span><span></span></div>
+  <div class="ing-hode"><span></span><span>Fôrmiddel</span><span>kg/dyr/dag</span><span>TS %</span><span>Type</span><span>kg per enhet</span><span></span></div>
   <div id="ingredienser"></div>
   <div class="knapper">
     <button class="sek" onclick="leggTilRad()">＋ Legg til fôrmiddel</button>
   </div>
   <label class="valg"><input type="checkbox" id="tsLas" checked> Når jeg endrer TS %, juster kg så dyra får like mye tørrstoff</label>
-  <p class="hint">TS % og kg per ball er valgfritt. Med kg per ball viser appen antall baller.</p>
+  <p class="hint">TS % er valgfritt. Velg type for grovfôret: <b>Rundball</b> (fyll inn kg per ball) eller <b>Silo</b> (fyll inn egenvekt i kg per m³) – da viser appen antall baller eller m³, og lageret føres i samme enhet. Typisk egenvekt i plansilo er 600–800 kg/m³ avhengig av tørrstoff og pakking; vei gjerne en prøve.</p>
   <p class="hint" id="tsMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
 
@@ -211,14 +213,27 @@ const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
   ingredienser: [
-    { navn: 'Surfôr (rundball)', kg: 40, ts: 35, ball: 700 },
-    { navn: 'Høy',               kg: 2,  ts: 85, ball: 300 },
-    { navn: 'Kraftfôr',          kg: 8,  ts: 88, ball: '' },
-    { navn: 'Mineraler',         kg: 0.2, ts: 95, ball: '' },
+    { navn: 'Surfôr (rundball)', kg: 40, ts: 35, enhet: 'ball', per: 700 },
+    { navn: 'Høy',               kg: 2,  ts: 85, enhet: 'ball', per: 300 },
+    { navn: 'Kraftfôr',          kg: 8,  ts: 88, enhet: 'kg', per: '' },
+    { navn: 'Mineraler',         kg: 0.2, ts: 95, enhet: 'kg', per: '' },
   ],
   antallDyr: 30, blandinger: 1, svinn: 3, modus: 'dyr', blanderKg: 2000,
 };
 const MAKS_LOGG = 300;
+
+// Typer fôrmiddel og hvilken enhet de måles i
+const ENHETER = {
+  kg:   { navn: 'Løst (kg)', enhet: 'kg',     per: '',          ph: '',            steg: 10,  des: 0 },
+  ball: { navn: 'Rundball',  enhet: 'baller', per: 'kg per ball', ph: 'f.eks. 700', steg: 0.5, des: 1 },
+  silo: { navn: 'Silo',      enhet: 'm³',     per: 'kg per m³',  ph: 'f.eks. 650',  steg: 1,   des: 1 },
+};
+// Type og kg per enhet for et fôrmiddel (eldre data hadde bare «ball»)
+function enhetAv(ing) {
+  const e = ENHETER[ing?.enhet] ? ing.enhet : (tall(ing?.ball) > 0 ? 'ball' : 'kg');
+  return { e, per: e === 'kg' ? 1 : tall(ing?.per ?? ing?.ball) };
+}
+const iEnhet = (kg, ing) => { const { e, per } = enhetAv(ing); return e === 'kg' ? kg : per > 0 ? kg / per : null; };
 
 const $ = id => document.getElementById(id);
 const tall = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
@@ -328,7 +343,7 @@ function lastInn() {
 }
 
 // ---------- Ingredienser ----------
-function leggTilRad(ing = { navn: '', kg: '', ts: '', ball: '' }, fokus = true) {
+function leggTilRad(ing = { navn: '', kg: '', ts: '', enhet: 'kg', per: '' }, fokus = true) {
   const rad = document.createElement('div');
   rad.className = 'ing';
   rad.innerHTML = `
@@ -339,12 +354,28 @@ function leggTilRad(ing = { navn: '', kg: '', ts: '', ball: '' }, fokus = true) 
     <label class="felt navn-felt"><span>Fôrmiddel</span><input class="navn" placeholder="Navn" aria-label="Fôrmiddel"></label>
     <label class="felt kg-felt"><span>kg/dyr/dag</span><input class="kg" type="number" step="0.1" min="0" inputmode="decimal" aria-label="kg per dyr per dag"></label>
     <label class="felt ts-felt"><span>TS %</span><input class="ts" type="number" step="1" min="0" max="100" inputmode="decimal" aria-label="Tørrstoff prosent"></label>
-    <label class="felt ball-felt"><span>kg per ball</span><input class="ball" type="number" step="10" min="0" inputmode="decimal" placeholder="–" aria-label="kg per ball"></label>
+    <label class="felt enhet-felt"><span>Type</span><select class="enhet" aria-label="Type">${Object.entries(ENHETER).map(([k, v]) => `<option value="${k}">${v.navn}</option>`).join('')}</select></label>
+    <label class="felt per-felt"><span class="per-tekst">kg per enhet</span><input class="per" type="number" step="10" min="0" inputmode="decimal" aria-label="kg per enhet"></label>
     <button class="ikon slett" title="Fjern" aria-label="Fjern fôrmiddel">✕</button>`;
   rad.querySelector('.navn').value = ing.navn ?? '';
   rad.querySelector('.kg').value = ing.kg ?? '';
   rad.querySelector('.ts').value = ing.ts ?? '';
-  rad.querySelector('.ball').value = ing.ball ?? '';
+  const { e: startEnhet } = enhetAv(ing);
+  rad.querySelector('.enhet').value = startEnhet;
+  rad.querySelector('.per').value = ing.per ?? ing.ball ?? '';
+  const visEnhet = () => {
+    const E = ENHETER[rad.querySelector('.enhet').value], per = rad.querySelector('.per');
+    per.classList.toggle('skjult', !E.per);
+    per.placeholder = E.ph; per.setAttribute('aria-label', E.per || 'kg per enhet');
+    rad.querySelector('.per-tekst').textContent = E.per || ' ';
+  };
+  // Ny type betyr ny enhet (kg per ball ≠ kg per m³): tøm feltet så det fylles inn på nytt.
+  rad.querySelector('.enhet').addEventListener('change', () => {
+    rad.querySelector('.per').value = '';
+    visEnhet(); beregn();
+    if (ENHETER[rad.querySelector('.enhet').value].per) rad.querySelector('.per').focus();
+  });
+  visEnhet();
   rad.querySelector('.slett').onclick = () => { rad.remove(); beregn(); };
   rad.querySelector('.opp').onclick = () => { rad.previousElementSibling?.before(rad); beregn(); };
   rad.querySelector('.ned').onclick = () => { rad.nextElementSibling?.after(rad); beregn(); };
@@ -385,7 +416,8 @@ function lesSkjema() {
     navn: rad.querySelector('.navn').value,
     kg: rad.querySelector('.kg').value,
     ts: rad.querySelector('.ts').value,
-    ball: rad.querySelector('.ball').value,
+    enhet: rad.querySelector('.enhet').value,
+    per: rad.querySelector('.per').value,
   }));
   const rader = $('ingredienser').children;
   [...rader].forEach((rad, i) => {
@@ -450,11 +482,11 @@ function beregn() {
   let sum = 0;
   const linjer = ings.map(i => {
     const kg = tall(i.kg) * faktor; sum += kg;
-    return { navn: i.navn || '(uten navn)', kg, vekt: sum, ball: tall(i.ball), andel: tall(i.kg) / kgPerDyr * 100 };
+    return { navn: i.navn || '(uten navn)', kg, vekt: sum, ing: i, andel: tall(i.kg) / kgPerDyr * 100 };
   });
   tb.innerHTML = linjer.map(l => `<tr>
       <td>${esc(l.navn)}</td>
-      <td class="tall"><b>${fmtKg(l.kg)}</b>${l.ball > 0 ? `<span class="lite">≈ ${fmt(l.kg / l.ball, 1)} baller</span>` : ''}</td>
+      <td class="tall"><b>${fmtKg(l.kg)}</b>${enhetTekst(l.kg, l.ing)}</td>
       <td class="tall vekt">${fmt(l.vekt, 0)}</td>
       <td class="tall">${fmt(l.andel, 1)} %</td></tr>`).join('') +
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
@@ -463,29 +495,67 @@ function beregn() {
   visLager(r); visLogg(); lagre();
 }
 
+function enhetTekst(kg, ing, des = 1) {
+  const { e } = enhetAv(ing);
+  if (e === 'kg') return '';
+  const v = iEnhet(kg, ing);
+  return `<span class="lite">${v == null ? `fyll inn ${ENHETER[e].per}` : `≈ ${fmt(v, des)} ${ENHETER[e].enhet}`}</span>`;
+}
+
 // ---------- Fôrlager ----------
+// Lageret lagres i fôrmiddelets egen enhet: { v: antall, e: 'ball' | 'silo' | 'kg' }.
+// (Eldre versjoner lagret bare et tall i kg.) Da blir antall baller / m³ stående selv om vekten per enhet rettes.
+function finnIng(k) {
+  for (const r of [data.resepter[aktiv], ...data.resepter]) {
+    const i = r?.ingredienser?.find(i => lagerNøkkel(i.navn) === k);
+    if (i) return i;
+  }
+  return null;
+}
+// Beholdning i fôrmiddelets nåværende enhet, eller null hvis ukjent
+function lagerIEnhet(k, ing) {
+  const x = data.lager[k];
+  if (x == null) return null;
+  const { e, per } = enhetAv(ing);
+  if (typeof x === 'number') return e === 'kg' ? x : per > 0 ? x / per : null;
+  if (x.e === e) return tall(x.v);
+  const kg = x.e === 'kg' ? tall(x.v) : null;   // annen enhet enn før: regn om via kg hvis mulig
+  return kg == null ? null : e === 'kg' ? kg : per > 0 ? kg / per : null;
+}
+function lagerKg(k, ing) {
+  const v = lagerIEnhet(k, ing); if (v == null) return null;
+  const { e, per } = enhetAv(ing);
+  return e === 'kg' ? v : per > 0 ? v * per : null;
+}
+// Legg til (+) eller trekk fra (−) kg på lageret. Returnerer true hvis det ble endret.
+function endreLager(k, kg, ing = finnIng(k)) {
+  const v = lagerIEnhet(k, ing), d = iEnhet(kg, ing);
+  if (v == null || d == null) return false;
+  data.lager[k] = { v: Math.max(0, Math.round((v + d) * 1000) / 1000), e: enhetAv(ing).e };
+  return true;
+}
+
 let lagerSignatur = '';
 function visLager(r) {
   const navnListe = [];
   const ings = r.ingredienser.filter(i => String(i.navn).trim() && !navnListe.includes(lagerNøkkel(i.navn)) && navnListe.push(lagerNøkkel(i.navn)));
   const tb = $('lagerTabell').querySelector('tbody');
   if (!ings.length) { tb.innerHTML = '<tr><td colspan="4" class="hint">Gi fôrmidlene navn for å føre lager.</td></tr>'; lagerSignatur = ''; return; }
-  const sig = ings.map(i => lagerNøkkel(i.navn) + '|' + (tall(i.ball) > 0)).join(';');
+  const sig = ings.map(i => lagerNøkkel(i.navn) + '|' + enhetAv(i).e).join(';');
   if (sig !== lagerSignatur) {
     lagerSignatur = sig;
     tb.innerHTML = ings.map(i => {
-      const k = lagerNøkkel(i.navn), baller = tall(i.ball) > 0;
+      const k = lagerNøkkel(i.navn), E = ENHETER[enhetAv(i).e];
       return `<tr data-k="${esc(k)}">
         <td>${esc(i.navn)}</td>
-        <td class="tall"><input type="number" min="0" step="${baller ? 0.5 : 10}" inputmode="decimal" aria-label="På lager ${esc(i.navn)}"><span class="lite">${baller ? 'baller' : 'kg'}</span></td>
+        <td class="tall"><input type="number" min="0" step="${E.steg}" inputmode="decimal" aria-label="På lager ${esc(i.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
         <td class="tall bruk"></td>
         <td class="tall rekker"></td></tr>`;
     }).join('');
     tb.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
       const k = inp.closest('tr').dataset.k;
       const ing = data.resepter[aktiv].ingredienser.find(i => lagerNøkkel(i.navn) === k);
-      const enhet = tall(ing?.ball) > 0 ? tall(ing.ball) : 1;
-      if (inp.value === '') delete data.lager[k]; else data.lager[k] = Math.max(0, tall(inp.value) * enhet);
+      if (inp.value === '') delete data.lager[k]; else data.lager[k] = { v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
       oppdaterLagerTall(data.resepter[aktiv]);
       lagre();
     }));
@@ -499,14 +569,14 @@ function oppdaterLagerTall(r) {
     const k = tr.dataset.k;
     const ing = r.ingredienser.find(i => lagerNøkkel(i.navn) === k);
     if (!ing) return;
-    const ball = tall(ing.ball), enhet = ball > 0 ? ball : 1;
+    const E = ENHETER[enhetAv(ing).e];
     const bruk = tall(ing.kg) * perDag;
-    const påLager = data.lager[k];
+    const iEnh = lagerIEnhet(k, ing), påLager = lagerKg(k, ing);
     const inp = tr.querySelector('input');
-    if (document.activeElement !== inp) inp.value = påLager == null ? '' : ball > 0 ? Math.round(påLager / enhet * 10) / 10 : Math.round(påLager);
-    tr.querySelector('.bruk').innerHTML = bruk > 0
-      ? `${fmtKg(bruk)} kg${ball > 0 ? `<span class="lite">${fmt(bruk / ball, 2)} baller</span>` : ''}` : '–';
+    if (document.activeElement !== inp) inp.value = iEnh == null ? '' : Math.round(iEnh * 10 ** E.des) / 10 ** E.des;
+    tr.querySelector('.bruk').innerHTML = bruk > 0 ? `${fmtKg(bruk)} kg${enhetTekst(bruk, ing, 2).replace('≈ ', '')}` : '–';
     const rekker = tr.querySelector('.rekker');
+    if (iEnh != null && påLager == null) { rekker.innerHTML = `<span class="lite">fyll inn ${E.per}</span>`; rekker.className = 'tall rekker'; return; }
     if (påLager == null || bruk <= 0) { rekker.textContent = '–'; rekker.className = 'tall rekker'; return; }
     const dager = påLager / bruk;
     const dato = new Date(Date.now() + dager * 864e5).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' });
@@ -529,7 +599,7 @@ function registrer() {
   };
   if (trekk) for (const l of post.linjer) {
     const k = lagerNøkkel(l.navn);
-    if (data.lager[k] != null) { data.lager[k] = Math.max(0, data.lager[k] - l.kg); post.trukket.push(k); }
+    if (endreLager(k, -l.kg)) post.trukket.push(k);
   }
   data.logg.unshift(post);
   if (data.logg.length > MAKS_LOGG) data.logg.length = MAKS_LOGG;
@@ -549,7 +619,7 @@ function slettLogg(id, knapp) {
   const [post] = data.logg.splice(i, 1);
   for (const l of post.linjer) {
     const k = lagerNøkkel(l.navn);
-    if (post.trukket?.includes(k) && data.lager[k] != null) data.lager[k] += l.kg;
+    if (post.trukket?.includes(k)) endreLager(k, l.kg);
   }
   lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg();
 }
@@ -580,7 +650,7 @@ function lagreResept() {
   lagre(); visReseptvalg(); melding('Resepten er lagret.');
 }
 function nyResept() {
-  data.resepter.push({ ...structuredClone(STANDARD), navn: 'Ny resept', ingredienser: [{ navn: '', kg: '', ts: '', ball: '' }] });
+  data.resepter.push({ ...structuredClone(STANDARD), navn: 'Ny resept', ingredienser: [{ navn: '', kg: '', ts: '', enhet: 'kg', per: '' }] });
   aktiv = data.resepter.length - 1; lagre(); lastInn();
 }
 function slettResept() {
