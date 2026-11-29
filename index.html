@@ -13,6 +13,7 @@
 <style>
   :root { color-scheme:light; --grønn:#2f6b3a; --lys:#eef5ef; --grå:#666; --rød:#b33; }
   * { box-sizing:border-box; min-width:0; }
+  [hidden] { display:none !important; }
   body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; margin:0; background:#fafaf7; color:#222; }
   header { background:var(--grønn); color:#fff; padding:14px 18px; }
   header h1 { margin:0; font-size:1.3rem; }
@@ -154,6 +155,32 @@
       <input id="svinn" type="number" min="0" step="1" inputmode="decimal" value="3">
     </div>
   </div>
+  <label class="valg"><input type="checkbox" id="vannPa"> Kompenser tørrstoff med vann</label>
+  <div id="vannFelt" class="rad" style="margin-top:10px" hidden>
+    <div>
+      <label for="vannModus">Vannmengde</label>
+      <select id="vannModus">
+        <option value="ts">Fra ønsket TS %</option>
+        <option value="kg">Fast mengde (kg)</option>
+      </select>
+    </div>
+    <div id="feltMalTs">
+      <label for="malTs">Ønsket TS % i blandingen</label>
+      <input id="malTs" type="number" min="10" max="90" step="0.5" inputmode="decimal" value="42">
+    </div>
+    <div id="feltVannKg" hidden>
+      <label for="vannKg">Vann (kg per dyr per dag)</label>
+      <input id="vannKg" type="number" min="0" step="0.5" inputmode="decimal">
+    </div>
+    <div>
+      <label for="vannPlass">Vann i blanderen</label>
+      <select id="vannPlass">
+        <option value="sist">Til slutt</option>
+        <option value="forst">Først</option>
+      </select>
+    </div>
+  </div>
+  <p class="hint" id="vannInfo"></p>
 </section>
 
 <section>
@@ -225,7 +252,7 @@
 </main>
 
 <script>
-const VERSJON = '8 (29.11.2026)';
+const VERSJON = '9 (29.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -353,6 +380,12 @@ function lastInn() {
   $('svinn').value = r.svinn ?? 0;
   $('modus').value = r.modus || 'dyr';
   $('blanderKg').value = r.blanderKg ?? 2000;
+  const v = r.vann || {};
+  $('vannPa').checked = !!v.på;
+  $('vannModus').value = v.modus === 'kg' ? 'kg' : 'ts';
+  $('malTs').value = v.malTs ?? 42;
+  $('vannKg').value = v.kg ?? '';
+  $('vannPlass').value = v.plass === 'forst' ? 'forst' : 'sist';
   $('ingredienser').innerHTML = '';
   (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
   visReseptvalg();
@@ -429,6 +462,7 @@ function lesSkjema() {
   r.svinn = tall($('svinn').value);
   r.modus = $('modus').value;
   r.blanderKg = tall($('blanderKg').value);
+  r.vann = { på: $('vannPa').checked, modus: $('vannModus').value, malTs: $('malTs').value, kg: $('vannKg').value, plass: $('vannPlass').value };
   r.ingredienser = [...$('ingredienser').querySelectorAll('.ing')].map(rad => ({
     navn: rad.querySelector('.navn').value,
     kg: rad.querySelector('.kg').value,
@@ -457,6 +491,10 @@ function beregn() {
   $('feltBlandinger').hidden = kgModus;
   $('feltKg').hidden = !kgModus;
   $('antallDyrEtikett').textContent = kgModus ? 'Antall dyr (for fôrlager)' : 'Antall dyr';
+  const vannPå = r.vann.på, vannTs = r.vann.modus === 'ts';
+  $('vannFelt').hidden = !vannPå;
+  $('feltMalTs').hidden = !vannTs; $('feltVannKg').hidden = vannTs;
+  $('vannInfo').textContent = '';
 
   if (kgPerDyr <= 0) {
     tb.innerHTML = ''; $('nokkeltall').innerHTML = '';
@@ -467,43 +505,69 @@ function beregn() {
     return;
   }
 
+  // Vann: tørrstoffet er det samme, men blandingen blir våtere.
+  //   kg fersk med vann = kg TS / ønsket TS %  →  vann = det minus kg fôr
+  let vann = 0, vannTekst = '';
+  const tsFør = kgPerDyr > 0 ? tsPerDyr / kgPerDyr * 100 : 0;
+  if (vannPå) {
+    if (vannTs) {
+      const mål = tall(r.vann.malTs);
+      if (!harTs) vannTekst = 'Fyll inn TS % på fôrmidlene for å regne ut vann.';
+      else if (!(mål >= 10 && mål < 100)) vannTekst = 'Legg inn ønsket TS % (f.eks. 42).';
+      else if (mål >= tsFør) vannTekst = `Blandingen har ${fmt(tsFør, 1)} % TS uten vann – det er allerede like vått eller våtere enn ${fmt(mål, 1)} %. Vann kan ikke gjøre den tørrere, så det tilsettes ikke vann.`;
+      else vann = tsPerDyr / (mål / 100) - kgPerDyr;
+    } else vann = Math.max(0, tall(r.vann.kg));
+  }
+  const totalPerDyr = kgPerDyr + vann;
+  const tsEtter = totalPerDyr > 0 ? tsPerDyr / totalPerDyr * 100 : 0;
+
   let faktor, info;
   if (!kgModus) {
     // kg per blanding = kg/dyr/dag × antall dyr × (1 + svinn) / blandinger
     faktor = r.antallDyr * (1 + r.svinn / 100) / r.blandinger;
-    const totalBlanding = kgPerDyr * faktor;
+    const totalBlanding = totalPerDyr * faktor;
     info = [
       ['Per blanding', fmt(totalBlanding, 0) + ' kg', true],
       ['Per dag totalt', fmt(totalBlanding * r.blandinger, 0) + ' kg'],
-      ['Per dyr per dag', fmt(kgPerDyr, 1) + ' kg'],
+      ['Per dyr per dag', fmt(totalPerDyr, 1) + ' kg'],
     ];
     $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.antallDyr, 0)} dyr` +
       (r.blandinger > 1 ? `, ${fmt(r.blandinger, 0)} blandinger/dag` : '');
   } else {
-    // Fast mengde: fordel etter oppskriften. Svinn påvirker ikke fordelingen.
-    faktor = r.blanderKg / kgPerDyr;
+    // Fast mengde: fordel etter oppskriften (vann inkludert). Svinn påvirker ikke fordelingen.
+    faktor = r.blanderKg / totalPerDyr;
     info = [
       ['I blanderen', fmt(r.blanderKg, 0) + ' kg', true],
       ['Rekker til', fmt(faktor, 1) + ' dyr-dager'],
-      ['Per dyr per dag', fmt(kgPerDyr, 1) + ' kg'],
+      ['Per dyr per dag', fmt(totalPerDyr, 1) + ' kg'],
     ];
     $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.blanderKg, 0)} kg i blanderen`;
   }
+  if (vann > 0) info.push(['Vann per dyr per dag', fmt(vann, 1) + ' kg']);
   if (harTs) {
     info.push(['Tørrstoff per dyr', fmt(tsPerDyr, 1) + ' kg TS']);
-    info.push(['TS % i blandingen', fmt(tsPerDyr / kgPerDyr * 100, 1) + ' %']);
+    info.push(['TS % i blandingen', vann > 0 ? `${fmt(tsFør, 1)} → ${fmt(tsEtter, 1)} %` : fmt(tsFør, 1) + ' %']);
   }
+  if (vannPå) $('vannInfo').innerHTML = vannTekst ? `<span class="varsel">${esc(vannTekst)}</span>`
+    : vann > 0 ? `Vann: <b>${fmt(vann, 1)} kg per dyr per dag</b> = <b>${fmtKg(vann * faktor)} kg i blanderen</b>` +
+        (harTs ? `. TS % i blandingen: ${fmt(tsFør, 1)} → ${fmt(tsEtter, 1)} %.` : '.')
+    : 'Legg inn vannmengde.';
   $('nokkeltall').innerHTML = info.map(([t, v, stor]) =>
     `<div><small>${t}</small><span class="${stor ? 'stort' : ''}">${v}</span></div>`).join('');
 
+  const rekke = ings.map(i => ({ navn: i.navn || '(uten navn)', perDyr: tall(i.kg), ing: i }));
+  if (vann > 0) {
+    const v = { navn: 'Vann', perDyr: vann, ing: { enhet: 'kg' }, vann: true };
+    if (r.vann.plass === 'forst') rekke.unshift(v); else rekke.push(v);
+  }
   let sum = 0;
-  const linjer = ings.map(i => {
-    const kg = tall(i.kg) * faktor; sum += kg;
-    return { navn: i.navn || '(uten navn)', kg, vekt: sum, ing: i, andel: tall(i.kg) / kgPerDyr * 100 };
+  const linjer = rekke.map(l => {
+    const kg = l.perDyr * faktor; sum += kg;
+    return { ...l, kg, vekt: sum, andel: l.perDyr / totalPerDyr * 100 };
   });
   tb.innerHTML = linjer.map(l => `<tr>
-      <td>${esc(l.navn)}</td>
-      <td class="tall"><b>${fmtKg(l.kg)}</b>${enhetTekst(l.kg, l.ing)}</td>
+      <td>${l.vann ? '💧 ' : ''}${esc(l.navn)}</td>
+      <td class="tall"><b>${fmtKg(l.kg)}</b>${l.vann ? '' : enhetTekst(l.kg, l.ing)}</td>
       <td class="tall vekt">${fmt(l.vekt, 0)}</td>
       <td class="tall">${fmt(l.andel, 1)} %</td></tr>`).join('') +
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
@@ -787,10 +851,11 @@ function registrer() {
     tid: new Date().toISOString(),
     resept: sisteBeregning.resept,
     total: Math.round(sisteBeregning.total * 10) / 10,
-    linjer: sisteBeregning.linjer.map(l => ({ navn: l.navn, kg: Math.round(l.kg * 10) / 10 })),
+    linjer: sisteBeregning.linjer.map(l => ({ navn: l.navn, kg: Math.round(l.kg * 10) / 10, ...(l.vann ? { vann: true } : {}) })),
     trukket: [],
   };
   if (trekk) for (const l of post.linjer) {
+    if (l.vann) continue;
     const k = lagerNøkkel(l.navn);
     if (endreLager(k, -l.kg)) post.trukket.push(k);
   }
@@ -859,6 +924,7 @@ function slettResept() {
   aktiv = 0; lagre(); lastInn();
 }
 
+$('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
   if (e.target.closest('#lagerTabell, #synk') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
