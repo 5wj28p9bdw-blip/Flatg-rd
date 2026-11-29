@@ -71,6 +71,11 @@
   .malboks { background:var(--lys); border-radius:8px; padding:12px; }
   .malboks input { text-align:right; max-width:none !important; margin:0 !important; }
   .malboks .volum { font-size:1.15rem; margin:10px 0 0; }
+  .malboks h3 { font-size:.95rem; margin:14px 0 6px; color:var(--grønn); }
+  .malboks h3:first-child { margin-top:0; }
+  .malboks .plan { background:#fff; border-radius:6px; padding:8px 10px; margin:8px 0 0; }
+  .malboks .avvik-ok { color:var(--grønn); font-weight:700; } .malboks .avvik-stor { color:var(--rød); font-weight:700; }
+  .malboks table { font-size:.85rem; background:#fff; border-radius:6px; }
   #loggListe details { border-bottom:1px solid #eee; padding:8px 0; }
   #loggListe summary { cursor:pointer; display:flex; gap:8px; flex-wrap:wrap; }
   #loggListe summary b { margin-left:auto; font-variant-numeric:tabular-nums; }
@@ -220,7 +225,7 @@
 </main>
 
 <script>
-const VERSJON = '7 (29.11.2026)';
+const VERSJON = '8 (29.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -511,7 +516,9 @@ function enhetTekst(kg, ing, des = 1) {
   const { e } = enhetAv(ing);
   if (e === 'kg') return '';
   const v = iEnhet(kg, ing);
-  return `<span class="lite">${v == null ? `fyll inn ${ENHETER[e].per}` : `≈ ${fmt(v, des)} ${ENHETER[e].enhet}`}</span>`;
+  const bv = e === 'silo' && v != null ? blokkVolum(lagerObj(lagerNøkkel(ing?.navn)).blokk) : 0;
+  return `<span class="lite">${v == null ? `fyll inn ${ENHETER[e].per}` : `≈ ${fmt(v, des)} ${ENHETER[e].enhet}`}</span>` +
+    (bv > 0 ? `<span class="lite">≈ ${fmt(v / bv, 1)} blokker</span>` : '');
 }
 
 // ---------- Fôrlager ----------
@@ -560,21 +567,132 @@ function visLager(r) {
     tb.innerHTML = ings.map(i => {
       const k = lagerNøkkel(i.navn), e = enhetAv(i).e, E = ENHETER[e];
       return `<tr data-k="${esc(k)}">
-        <td>${esc(i.navn)}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button>` : ''}</td>
+        <td>${esc(i.navn)}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button> <button class="sek liten" data-blokk>🧱 Blokkuttak / kontroll</button>` : ''}</td>
         <td class="tall"><input type="number" min="0" step="${E.steg}" inputmode="decimal" aria-label="På lager ${esc(i.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
         <td class="tall bruk"></td>
-        <td class="tall rekker"></td></tr>` + (e === 'silo' ? malRad(k) : '');
+        <td class="tall rekker"></td></tr>` + (e === 'silo' ? malRad(k) + blokkRad(k) : '');
     }).join('');
     tb.querySelectorAll('tr[data-k] > td > input').forEach(inp => inp.addEventListener('input', () => {
       const k = inp.closest('tr').dataset.k;
       const ing = data.resepter[aktiv].ingredienser.find(i => lagerNøkkel(i.navn) === k);
-      if (inp.value === '') delete data.lager[k]; else data.lager[k] = { ...lagerObj(k), v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
+      if (inp.value === '') { const { v, e, ...resten } = lagerObj(k); if (Object.keys(resten).length) data.lager[k] = resten; else delete data.lager[k]; } else data.lager[k] = { ...lagerObj(k), v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
       oppdaterLagerTall(data.resepter[aktiv]);
       lagre();
     }));
     tb.querySelectorAll('[data-mal]').forEach(b => b.onclick = () => åpneMal(b.closest('tr').dataset.k));
+    tb.querySelectorAll('[data-blokk]').forEach(b => b.onclick = () => åpneBlokk(b.closest('tr').dataset.k));
   }
   oppdaterLagerTall(r);
+}
+
+// ---------- Blokkuttak og kontrollmåling ----------
+const blokkVolum = b => b ? tall(b.l) * tall(b.b) * tall(b.h) : 0;
+function blokkRad(k) {
+  const inp = (kl, lbl, steg = 0.05) => `<div><label>${lbl}</label><input class="${kl}" type="number" min="0" step="${steg}" inputmode="decimal"></div>`;
+  return `<tr class="malrad blokkrad" data-for="${esc(k)}" hidden><td colspan="4"><div class="malboks">
+    <h3>Blokkstørrelse</h3>
+    <div class="rad" style="grid-template-columns:repeat(3,minmax(0,1fr))">${inp('b-l', 'Lengde (m)')}${inp('b-b', 'Bredde (m)')}${inp('b-h', 'Høyde (m)')}</div>
+    <p class="hint b-vol"></p>
+    <h3>Plan for denne blandingen</h3>
+    <p class="plan b-plan"></p>
+    <h3>Kontrollmåling</h3>
+    <div class="rad">${inp('b-n', 'Antall blokker tatt ut', 0.5)}${inp('b-kg', 'Vekta viste for silofôret (kg)', 10)}</div>
+    <div class="b-res"></div>
+    <div class="knapper">
+      <button class="b-lagre">Lagre kontrollmåling</button>
+      <button class="sek b-egen" hidden></button>
+      <button class="sek b-lukk">Lukk</button>
+    </div>
+    <p class="hint">Mål en blokk etter uttak, eller bruk målene til blokkuttakeren. Vekta: legg inn hvor mye vekta på
+      blanderen økte da silofôret ble lagt i. Med vekt får du målt egenvekt; uten vekt regnes kg ut fra egenvekten i resepten.</p>
+    <div class="b-hist"></div>
+  </div></td></tr>`;
+}
+function blokkData(rad) {
+  const k = rad.dataset.for, ing = finnIng(k), { per } = enhetAv(ing);
+  const blokk = { l: rad.querySelector('.b-l').value, b: rad.querySelector('.b-b').value, h: rad.querySelector('.b-h').value };
+  const bv = blokkVolum(blokk), n = tall(rad.querySelector('.b-n').value), vektKg = tall(rad.querySelector('.b-kg').value);
+  const plan = sisteBeregning?.linjer.find(l => lagerNøkkel(l.navn) === k)?.kg || 0;
+  const vol = n * bv;
+  const kg = vektKg > 0 ? vektKg : vol > 0 && per > 0 ? vol * per : 0;
+  return { k, ing, per, blokk, bv, n, vektKg, plan, vol, kg, egenvekt: vektKg > 0 && vol > 0 ? vektKg / vol : 0 };
+}
+function visBlokk(rad) {
+  const d = blokkData(rad);
+  rad.querySelector('.b-vol').textContent = d.bv > 0 ? `Én blokk = ${fmt(d.bv, 2)} m³` + (d.per > 0 ? ` ≈ ${fmt(d.bv * d.per, 0)} kg (med ${fmt(d.per, 0)} kg/m³)` : '') : 'Fyll inn målene på en blokk.';
+  rad.querySelector('.b-plan').innerHTML = d.plan > 0 && d.per > 0
+    ? `Skal ta ut <b>${fmtKg(d.plan)} kg</b> = ${fmt(d.plan / d.per, 2)} m³` + (d.bv > 0 ? ` ≈ <b>${fmt(d.plan / d.per / d.bv, 1)} blokker</b>` : '')
+    : d.per > 0 ? 'Fôrmiddelet er ikke med i resultatet over.' : 'Fyll inn kg per m³ på fôrmiddelet under Ingredienser.';
+  const res = rad.querySelector('.b-res'), egen = rad.querySelector('.b-egen');
+  egen.hidden = true;
+  if (!(d.n > 0) || !(d.bv > 0)) { res.innerHTML = ''; rad.querySelector('.b-lagre').disabled = true; return; }
+  rad.querySelector('.b-lagre').disabled = !(d.kg > 0);
+  let h = `<p class="plan">Tatt ut: <b>${fmt(d.n, 1)} blokker = ${fmt(d.vol, 2)} m³</b>`;
+  if (d.kg > 0) h += ` ≈ <b>${fmtKg(d.kg)} kg</b>${d.vektKg > 0 ? ' (veid)' : ' (beregnet)'}`;
+  if (d.plan > 0 && d.kg > 0) {
+    const avvik = d.kg - d.plan, pst = avvik / d.plan * 100;
+    h += `<br>Avvik fra plan: <span class="${Math.abs(pst) <= 5 ? 'avvik-ok' : 'avvik-stor'}">${avvik >= 0 ? '+' : '−'}${fmtKg(Math.abs(avvik))} kg (${pst >= 0 ? '+' : '−'}${fmt(Math.abs(pst), 1)} %)</span>`;
+  }
+  if (d.egenvekt > 0) {
+    h += `<br>Målt egenvekt: <b>${fmt(d.egenvekt, 0)} kg/m³</b>` + (d.per > 0 ? ` (resepten bruker ${fmt(d.per, 0)} kg/m³)` : '');
+    if (Math.round(d.egenvekt) !== Math.round(d.per)) { egen.hidden = false; egen.textContent = `Bruk ${fmt(d.egenvekt, 0)} kg/m³ i resepten`; }
+  }
+  res.innerHTML = h + '</p>';
+}
+function visBlokkHistorikk(rad) {
+  const hist = lagerObj(rad.dataset.for).kontroller || [];
+  const f = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  rad.querySelector('.b-hist').innerHTML = hist.length ? `<h3>Tidligere kontrollmålinger</h3><table>
+    <tr><th>Dato</th><th class="tall">Blokker</th><th class="tall">m³</th><th class="tall">kg</th><th class="tall">kg/m³</th><th class="tall">Avvik</th></tr>
+    ${hist.slice(0, 10).map(m => `<tr><td>${esc(f.format(new Date(m.tid)))}</td><td class="tall">${esc(fmt(tall(m.n), 1))}</td><td class="tall">${esc(fmt(tall(m.vol), 2))}</td>
+      <td class="tall">${esc(fmtKg(tall(m.kg)))}${m.veid ? '' : '*'}</td><td class="tall">${m.egenvekt ? esc(fmt(tall(m.egenvekt), 0)) : '–'}</td>
+      <td class="tall">${m.plan ? esc((m.kg >= m.plan ? '+' : '−') + fmt(Math.abs((m.kg - m.plan) / m.plan * 100), 0) + ' %') : '–'}</td></tr>`).join('')}
+    </table><p class="hint">* beregnet ut fra egenvekt, ikke veid.</p>` : '';
+}
+function settEgenvekt(k, verdi) {
+  for (const r of data.resepter) for (const i of r.ingredienser || [])
+    if (lagerNøkkel(i.navn) === k && enhetAv(i).e === 'silo') i.per = String(Math.round(verdi));
+  for (const rad of $('ingredienser').children)
+    if (lagerNøkkel(rad.querySelector('.navn').value) === k && rad.querySelector('.enhet').value === 'silo') rad.querySelector('.per').value = Math.round(verdi);
+  beregn();
+}
+function åpneBlokk(k) {
+  const rad = [...document.querySelectorAll('tr.blokkrad')].find(tr => tr.dataset.for === k);
+  if (!rad) return;
+  if (!rad.hidden) { rad.hidden = true; return; }
+  const b = lagerObj(k).blokk || {};
+  rad.querySelector('.b-l').value = b.l ?? ''; rad.querySelector('.b-b').value = b.b ?? ''; rad.querySelector('.b-h').value = b.h ?? '';
+  rad.querySelector('.b-n').value = ''; rad.querySelector('.b-kg').value = '';
+  if (!rad.dataset.koblet) {
+    rad.dataset.koblet = '1';
+    rad.querySelectorAll('input').forEach(el => el.addEventListener('input', () => {
+      if (el.matches('.b-l, .b-b, .b-h')) {
+        const blokk = { l: rad.querySelector('.b-l').value, b: rad.querySelector('.b-b').value, h: rad.querySelector('.b-h').value };
+        data.lager[k] = { ...lagerObj(k), blokk };
+        lagre(); beregn();   // oppdater «≈ blokker» i resultatet
+      }
+      visBlokk(rad);
+    }));
+    rad.querySelector('.b-lukk').onclick = () => { rad.hidden = true; };
+    rad.querySelector('.b-egen').onclick = () => {
+      const d = blokkData(rad);
+      if (d.egenvekt > 0) { settEgenvekt(k, d.egenvekt); visBlokk(rad); kortMelding('lagerMelding', `Egenvekt satt til ${fmt(d.egenvekt, 0)} kg/m³.`, 6000); }
+    };
+    rad.querySelector('.b-lagre').onclick = () => {
+      const d = blokkData(rad);
+      if (!(d.kg > 0)) return;
+      const o = lagerObj(k);
+      const kontroller = [{ tid: new Date().toISOString(), n: d.n, vol: Math.round(d.vol * 100) / 100, kg: Math.round(d.kg),
+        veid: d.vektKg > 0, egenvekt: d.egenvekt ? Math.round(d.egenvekt) : null, plan: Math.round(d.plan) }, ...(o.kontroller || [])].slice(0, 30);
+      data.lager[k] = { ...o, kontroller };
+      lagre(); visBlokkHistorikk(rad);
+      rad.querySelector('.b-n').value = ''; rad.querySelector('.b-kg').value = ''; visBlokk(rad);
+      kortMelding('lagerMelding', 'Kontrollmåling lagret.', 5000);
+    };
+  }
+  rad.hidden = false;
+  visBlokk(rad); visBlokkHistorikk(rad);
+  rad.querySelector(blokkVolum(b) > 0 ? '.b-n' : '.b-l').focus();
 }
 
 // ---------- Silo fra mål ----------
