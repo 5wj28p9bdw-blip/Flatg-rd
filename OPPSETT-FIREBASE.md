@@ -20,6 +20,13 @@ Verdiene i `firebaseConfig` er ikke hemmelige – det er sikkerhetsreglene som b
 som er lov. Med reglene over kan bare den som kjenner gårdskoden (16 tilfeldige tegn) lese
 og endre oppskriftene, og ingen kan liste opp eller slette data.
 
+## Oppdatere reglene
+
+Når appen får nye ting som skal synkroniseres (f.eks. fôrlager og logg), må reglene i
+Firebase oppdateres: **Firestore Database → Rules**, lim inn nytt innhold fra
+[`firestore.rules`](firestore.rules) og trykk **Publish**. Fram til da synkroniseres bare
+oppskriftene, og appen sier fra om det.
+
 ## Bruk
 
 - Enhet 1: **Synkronisering → Slå på synkronisering**. Du får en gårdskode.

@@ -47,16 +47,27 @@ if (!config) {
 
   const dok = () => fs.doc(db, 'garder', kode);
 
+  // Hvis Firestore-reglene ikke er oppdatert for lager og logg, synkroniseres bare oppskriftene.
+  let begrenset = false;
+  const BEGRENSET_TEKST = ' (Fôrlager og logg deles ikke før sikkerhetsreglene i Firebase er oppdatert.)';
+  const okTekst = () => '✓ Synkronisert. Endringer vises på alle enheter med samme gårdskode.' + (begrenset ? BEGRENSET_TEKST : '');
+
+  // Det som deles: alltid oppskrifter, og lager/logg når reglene tillater det.
+  const utvalg = d => begrenset ? { resepter: d.resepter } : { resepter: d.resepter, lager: d.lager || {}, logg: d.logg || [] };
+
   async function send() {
     if (!kode) return;
-    const data = window.app.hent();
-    const json = stabil(data);
+    const json = stabil(utvalg(window.app.hent()));
     if (json === sistKjent) return;
     sistKjent = json;
     status('Lagrer …');
     try {
-      await fs.setDoc(dok(), { resepter: JSON.parse(json), oppdatert: fs.serverTimestamp() });
+      await fs.setDoc(dok(), { ...JSON.parse(json), oppdatert: fs.serverTimestamp() });
     } catch (e) {
+      if (e.code === 'permission-denied' && !begrenset) {
+        begrenset = true; sistKjent = null;
+        return send();
+      }
       status('Kunne ikke lagre i skyen: ' + (e.code || e.message));
     }
   }
@@ -70,15 +81,18 @@ if (!config) {
         else if (!m.fromCache) status('Fant ingen data for denne koden ennå. Det du lagrer her, deles nå.');
         return;
       }
-      const r = snap.data().resepter;
-      const json = stabil(r);
+      const d = snap.data();
+      const lokal = window.app.hent();
+      // Felt som mangler i skyen (eldre data) beholdes fra denne enheten.
+      const fjern = { resepter: d.resepter, lager: d.lager ?? lokal.lager, logg: d.logg ?? lokal.logg };
+      const json = stabil(utvalg(fjern));
       if (!m.hasPendingWrites && json !== sistKjent) {
         sistKjent = json;
-        if (json !== stabil(window.app.hent())) window.app.sett(r);
+        if (stabil(fjern) !== stabil(lokal)) window.app.sett(fjern);
       }
       status(m.hasPendingWrites ? 'Venter på nett – endringer sendes når du får dekning.'
         : m.fromCache ? 'Uten nett – viser sist lagrede versjon.'
-        : '✓ Synkronisert. Endringer vises på alle enheter med samme gårdskode.');
+        : okTekst());
     }, e => status('Feil ved synkronisering: ' + (e.code || e.message)));
   }
 

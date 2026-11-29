@@ -6,9 +6,12 @@ service cloud.firestore {
     match /garder/{kode} {
       allow get: if kode.matches('^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$');
       allow create, update: if kode.matches('^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$')
-        && request.resource.data.keys().hasOnly(['resepter', 'oppdatert'])
+        && request.resource.data.keys().hasOnly(['resepter', 'lager', 'logg', 'oppdatert'])
         && request.resource.data.resepter is list
-        && request.resource.data.resepter.size() <= 200;
+        && request.resource.data.resepter.size() <= 200
+        && (!('lager' in request.resource.data) || request.resource.data.lager is map)
+        && (!('logg' in request.resource.data) || (request.resource.data.logg is list
+            && request.resource.data.logg.size() <= 300));
       allow list, delete: if false;
     }
   }
