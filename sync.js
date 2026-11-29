@@ -47,13 +47,19 @@ if (!config) {
 
   const dok = () => fs.doc(db, 'garder', kode);
 
-  // Hvis Firestore-reglene ikke er oppdatert for lager og logg, synkroniseres bare oppskriftene.
-  let begrenset = false;
-  const BEGRENSET_TEKST = ' (Fôrlager og logg deles ikke før sikkerhetsreglene i Firebase er oppdatert.)';
-  const okTekst = () => '✓ Synkronisert. Endringer vises på alle enheter med samme gårdskode.' + (begrenset ? BEGRENSET_TEKST : '');
+  // Hvilke felt som deles avhenger av hvor nye sikkerhetsreglene i Firebase er.
+  // Prøv alt først; avviser reglene det, prøv med færre felt (eldre regler).
+  const NIVÅER = [
+    ['resepter', 'lager', 'logg', 'prover'],
+    ['resepter', 'lager', 'logg'],
+    ['resepter'],
+  ];
+  let nivå = 0;
+  const STANDARD = { lager: {}, logg: [], prover: [] };
+  const okTekst = () => '✓ Synkronisert. Endringer vises på alle enheter med samme gårdskode.' +
+    (nivå === 0 ? '' : ` (${nivå === 1 ? 'Grovfôrprøvene' : 'Fôrlager, logg og grovfôrprøver'} deles ikke før sikkerhetsreglene i Firebase er oppdatert.)`);
 
-  // Det som deles: alltid oppskrifter, og lager/logg når reglene tillater det.
-  const utvalg = d => begrenset ? { resepter: d.resepter } : { resepter: d.resepter, lager: d.lager || {}, logg: d.logg || [] };
+  const utvalg = d => Object.fromEntries(NIVÅER[nivå].map(f => [f, d[f] ?? STANDARD[f]]));
 
   async function send() {
     if (!kode) return;
@@ -64,8 +70,8 @@ if (!config) {
     try {
       await fs.setDoc(dok(), { ...JSON.parse(json), oppdatert: fs.serverTimestamp() });
     } catch (e) {
-      if (e.code === 'permission-denied' && !begrenset) {
-        begrenset = true; sistKjent = null;
+      if (e.code === 'permission-denied' && nivå < NIVÅER.length - 1) {
+        nivå++; sistKjent = null;
         return send();
       }
       status('Kunne ikke lagre i skyen: ' + (e.code || e.message));
@@ -84,7 +90,7 @@ if (!config) {
       const d = snap.data();
       const lokal = window.app.hent();
       // Felt som mangler i skyen (eldre data) beholdes fra denne enheten.
-      const fjern = { resepter: d.resepter, lager: d.lager ?? lokal.lager, logg: d.logg ?? lokal.logg };
+      const fjern = { resepter: d.resepter, lager: d.lager ?? lokal.lager, logg: d.logg ?? lokal.logg, prover: d.prover ?? lokal.prover };
       const json = stabil(utvalg(fjern));
       if (!m.hasPendingWrites && json !== sistKjent) {
         sistKjent = json;

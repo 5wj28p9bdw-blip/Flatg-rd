@@ -88,6 +88,13 @@
     #lagerTabell th, #lagerTabell td { padding:6px 3px; font-size:.9rem; }
   }
   @media (max-width:420px) { #resultat th:nth-child(4), #resultat td:nth-child(4) { display:none; } }
+  .prove { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; padding:10px 0; border-bottom:1px solid #eee; align-items:end; }
+  .prove .bred { grid-column:span 2; }
+  .prove input { text-align:right; } .prove .p-navn { text-align:left; }
+  .prove .slett { justify-self:end; }
+  #grovfor h3 { font-size:.95rem; margin:16px 0 6px; color:var(--grønn); }
+  #fordelingRes table { margin-top:8px; }
+  #fordelingRes .nær { color:var(--grønn); } #fordelingRes .fjern { color:var(--rød); }
   @media print { header, .ikke-utskrift { display:none !important; } section { border:0; } }
 </style>
 </head>
@@ -126,6 +133,33 @@
   <label class="valg"><input type="checkbox" id="tsLas" checked> Når jeg endrer TS %, juster kg så dyra får like mye tørrstoff</label>
   <p class="hint">TS % er valgfritt. Velg type for grovfôret: <b>Rundball</b> (fyll inn kg per ball) eller <b>Silo</b> (fyll inn egenvekt i kg per m³) – da viser appen antall baller eller m³, og lageret føres i samme enhet. Typisk egenvekt i plansilo er 600–800 kg/m³ avhengig av tørrstoff og pakking; vei gjerne en prøve.</p>
   <p class="hint" id="tsMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+</section>
+
+<section class="ikke-utskrift" id="grovfor">
+  <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Grovfôrprøver og fordeling
+    <button class="sek liten" id="grovVis" aria-expanded="false">Vis</button></h2>
+  <div id="grovInnhold" hidden>
+    <p class="hint" style="margin-top:0">Legg inn grovfôranalysene (NorFor-verdier per kg TS) og koble hver prøve til
+      fôrmiddelet den gjelder i resepten. Appen finner fordelingen mellom prøvene som kommer nærmest målene dine.
+      Min/maks % (av grovfôr-TS) er valgfritt – f.eks. minst 30 % av en prøve som må brukes opp.
+      Grovfôr uten prøve (f.eks. høy) regnes ikke med i fordelingen.</p>
+    <div id="proveListe"></div>
+    <div class="knapper"><button class="sek" id="nyProve">＋ Legg til prøve</button></div>
+    <h3>Mål for grovfôrdelen</h3>
+    <div class="rad">
+      <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
+      <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="number" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
+      <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
+      <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
+    </div>
+    <p class="hint">Fyll inn bare de målene du vil styre etter – tomme felt brukes ikke. Står «kg TS/dag» tomt, brukes det grovfôret resepten har nå.</p>
+    <div id="fordelingRes"></div>
+    <div class="knapper"><button id="brukFordeling" disabled>Bruk fordelingen i resepten</button></div>
+    <p class="hint" id="fordelingMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+    <p class="hint">Dette er en forenklet beregning på grovfôrdelen (vektet snitt per kg TS). Den erstatter ikke en full
+      fôrplan i NorFor – snakk gjerne med fôrrådgiveren om totalrasjonen.</p>
+  </div>
 </section>
 
 <section class="ikke-utskrift">
@@ -252,7 +286,7 @@
 </main>
 
 <script>
-const VERSJON = '9 (29.11.2026)';
+const VERSJON = '10 (29.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -294,6 +328,7 @@ if (!data || !Array.isArray(data.resepter)) data = { resepter: lesLokalt('forbla
 if (!data.resepter.length) data.resepter = [structuredClone(STANDARD)];
 data.lager = data.lager || {};
 data.logg = data.logg || [];
+data.prover = data.prover || [];
 let aktiv = 0;
 let loggAntall = 20;
 let sisteBeregning = null;
@@ -314,7 +349,7 @@ window.app = {
     if (!nye || !Array.isArray(nye.resepter) || !nye.resepter.length) return;
     const bruk = () => {
       const navn = data.resepter[aktiv]?.navn;
-      data = { resepter: nye.resepter, lager: nye.lager ?? data.lager, logg: nye.logg ?? data.logg };
+      data = { resepter: nye.resepter, lager: nye.lager ?? data.lager, logg: nye.logg ?? data.logg, prover: nye.prover ?? data.prover };
       const i = data.resepter.findIndex(r => r.navn === navn);
       aktiv = i >= 0 ? i : Math.min(aktiv, data.resepter.length - 1);
       skrivLokalt(NØKKEL, data);
@@ -386,9 +421,12 @@ function lastInn() {
   $('malTs').value = v.malTs ?? 42;
   $('vannKg').value = v.kg ?? '';
   $('vannPlass').value = v.plass === 'forst' ? 'forst' : 'sist';
+  const gm = r.grovMal || {};
+  for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   $('ingredienser').innerHTML = '';
   (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
   visReseptvalg();
+  visProver();
   beregn();
 }
 
@@ -501,7 +539,7 @@ function beregn() {
     $('varsel').textContent = 'Legg inn minst ett fôrmiddel med kg per dyr.';
     $('registrerKnapp').disabled = true;
     sisteBeregning = null;
-    visLager(r); visLogg(); lagre();
+    visLager(r); visLogg(); oppdaterProveValg(); beregnFordeling(); lagre();
     return;
   }
 
@@ -573,7 +611,7 @@ function beregn() {
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
   $('registrerKnapp').disabled = false;
   sisteBeregning = { resept: r.navn || 'Uten navn', total: sum, linjer };
-  visLager(r); visLogg(); lagre();
+  visLager(r); visLogg(); oppdaterProveValg(); beregnFordeling(); lagre();
 }
 
 function enhetTekst(kg, ing, des = 1) {
@@ -901,6 +939,174 @@ function visLogg() {
   $('flereLogg').hidden = data.logg.length <= loggAntall;
 }
 
+// ---------- Grovfôrprøver og fordeling ----------
+const PARAM = [
+  { k: 'nel', navn: 'NEL20', enhet: 'MJ/kg TS', skala: 0.3, des: 2 },
+  { k: 'aat', navn: 'AAT20', enhet: 'g/kg TS',  skala: 3,   des: 0 },
+  { k: 'pbv', navn: 'PBV20', enhet: 'g/kg TS',  skala: 10,  des: 0 },
+  { k: 'ndf', navn: 'NDF',   enhet: 'g/kg TS',  skala: 20,  des: 0 },
+];
+const PRØVEFELT = [
+  ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1],
+  ['ndf', 'NDF g', 1], ['min', 'Min %', 5], ['maks', 'Maks %', 5],
+];
+let sisteFordeling = null;
+
+$('grovVis').onclick = () => {
+  const vis = $('grovInnhold').hidden;
+  $('grovInnhold').hidden = !vis; $('grovVis').textContent = vis ? 'Skjul' : 'Vis';
+  $('grovVis').setAttribute('aria-expanded', vis); skrivLokalt('forblanding_grovvis', vis);
+};
+if (lesLokalt('forblanding_grovvis')) $('grovVis').click();
+
+function visProver() {
+  $('proveListe').innerHTML = data.prover.length ? data.prover.map(p => `
+    <div class="prove" data-id="${esc(p.id)}">
+      <div class="bred"><label>Prøve</label><input class="p-navn" data-f="navn" placeholder="f.eks. 1. slått 2026"></div>
+      ${PRØVEFELT.map(([f, l, st]) => `<div><label>${l}</label><input data-f="${f}" type="number" step="${st}" inputmode="decimal"></div>`).join('')}
+      <div class="bred"><label>Fôrmiddel i resepten</label><select class="p-ing" data-f="ing"></select></div>
+      <button class="ikon slett" title="Fjern prøve" aria-label="Fjern prøve">✕</button>
+    </div>`).join('') : '<p class="hint">Ingen prøver lagt inn ennå.</p>';
+  $('proveListe').querySelectorAll('.prove').forEach(div => {
+    const p = data.prover.find(x => x.id === div.dataset.id);
+    div.querySelectorAll('[data-f]').forEach(el => { if (el.tagName !== 'SELECT') el.value = p[el.dataset.f] ?? ''; });
+    div.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
+      p[el.dataset.f] = el.value; lagre(); beregnFordeling();
+    }));
+    div.querySelector('.slett').onclick = () => {
+      const b = div.querySelector('.slett');
+      if (!b.dataset.bekreft) { b.dataset.bekreft = '1'; b.textContent = 'Slett?'; setTimeout(() => { delete b.dataset.bekreft; b.textContent = '✕'; }, 3000); return; }
+      data.prover = data.prover.filter(x => x !== p); lagre(); visProver(); beregnFordeling();
+    };
+  });
+  oppdaterProveValg();
+}
+function oppdaterProveValg() {
+  const navn = [...new Set(data.resepter[aktiv].ingredienser.map(i => String(i.navn).trim()).filter(Boolean))];
+  $('proveListe').querySelectorAll('.prove').forEach(div => {
+    const p = data.prover.find(x => x.id === div.dataset.id), sel = div.querySelector('.p-ing');
+    const valg = [...navn]; if (p.ing && !valg.includes(p.ing)) valg.push(p.ing);
+    const html = `<option value="">(nytt fôrmiddel med prøvens navn)</option>` + valg.map(n => `<option value="${esc(n)}">${esc(n)}${navn.includes(n) ? '' : ' (ikke i resepten)'}</option>`).join('');
+    if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
+    if (document.activeElement !== sel) sel.value = p.ing ?? '';
+  });
+}
+$('nyProve').onclick = () => {
+  data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), navn: '', ing: '' });
+  lagre(); visProver(); beregnFordeling();
+  $('proveListe').lastElementChild?.querySelector('.p-navn')?.focus();
+};
+document.querySelectorAll('[id^="gm-"]').forEach(inp => inp.addEventListener('input', () => {
+  const r = data.resepter[aktiv];
+  r.grovMal = { ...(r.grovMal || {}), [inp.id.slice(3)]: inp.value };
+  lagre(); beregnFordeling();
+}));
+
+// Finn andeler x (sum 1, innenfor min/maks) som minimerer avviket fra målene.
+// Projisert gradient på et lite kvadratisk problem – raskt og stabilt for noen få prøver.
+function løsFordeling(V, mål, skala, lo, hi) {
+  const n = V.length, P = mål.length;
+  const proj = y => {
+    let a = Math.min(...y.map((v, i) => v - hi[i])) - 1, b = Math.max(...y.map((v, i) => v - lo[i])) + 1;
+    for (let it = 0; it < 80; it++) {
+      const t = (a + b) / 2, s = y.reduce((sum, v, i) => sum + Math.min(hi[i], Math.max(lo[i], v - t)), 0);
+      if (s > 1) a = t; else b = t;
+    }
+    const t = (a + b) / 2; return y.map((v, i) => Math.min(hi[i], Math.max(lo[i], v - t)));
+  };
+  let x = proj(Array(n).fill(1 / n));
+  if (!P) return x;
+  let L = 0; for (let p = 0; p < P; p++) for (let i = 0; i < n; i++) L += 2 * (V[i][p] / skala[p]) ** 2;
+  const steg = 1 / (L || 1);
+  for (let it = 0; it < 5000; it++) {
+    const avvik = mål.map((m, p) => (x.reduce((s, xi, i) => s + xi * V[i][p], 0) - m) / skala[p] ** 2);
+    const g = x.map((_, i) => avvik.reduce((s, a, p) => s + 2 * a * V[i][p], 0));
+    x = proj(x.map((xi, i) => xi - steg * g[i]));
+  }
+  return x;
+}
+
+function beregnFordeling() {
+  const ut = $('fordelingRes'); sisteFordeling = null; $('brukFordeling').disabled = true;
+  const r = data.resepter[aktiv], gm = r.grovMal || {};
+  const prøver = data.prover.filter(p => tall(p.ts) > 0);
+  if (!data.prover.length) { ut.innerHTML = ''; return; }
+  if (!prøver.length) { ut.innerHTML = '<p class="varsel">Fyll inn TS % på prøvene.</p>'; return; }
+  // Slik grovfôret er i resepten nå (kg TS per dyr for fôrmidlene prøvene er koblet til)
+  const nåTs = prøver.map(p => {
+    const i = r.ingredienser.find(i => lagerNøkkel(i.navn) === lagerNøkkel(p.ing || p.navn));
+    return i ? tall(i.kg) * (tall(i.ts) || tall(p.ts)) / 100 : 0;
+  });
+  const nåSum = nåTs.reduce((a, b) => a + b, 0);
+  const kgTs = tall(gm.kgTs) > 0 ? tall(gm.kgTs) : nåSum;
+  $('gm-kgTs').placeholder = nåSum > 0 ? `nå ${fmt(nåSum, 1)}` : 'f.eks. 14';
+
+  const aktive = PARAM.filter(q => String(gm[q.k] ?? '').trim() !== '');
+  const mangler = aktive.filter(q => prøver.some(p => String(p[q.k] ?? '').trim() === ''));
+  const brukes = aktive.filter(q => !mangler.includes(q));
+  const lo = prøver.map(p => String(p.min ?? '').trim() === '' ? 0 : Math.min(1, Math.max(0, tall(p.min) / 100)));
+  const hi = prøver.map(p => String(p.maks ?? '').trim() === '' ? 1 : Math.min(1, Math.max(0, tall(p.maks) / 100)));
+  const varsler = [];
+  if (mangler.length) varsler.push(`${mangler.map(q => q.navn).join(', ')} brukes ikke fordi det mangler på én eller flere prøver.`);
+  if (lo.reduce((a, b) => a + b, 0) > 1.0001 || hi.reduce((a, b) => a + b, 0) < 0.9999) {
+    ut.innerHTML = '<p class="varsel">Min/maks-grensene går ikke opp: summen av minimum må være høyst 100 %, og summen av maksimum minst 100 %.</p>';
+    return;
+  }
+  if (!brukes.length) varsler.push('Legg inn minst ett mål (f.eks. NEL20) for å få en fordeling.');
+  if (!(kgTs > 0)) varsler.push('Legg inn grovfôr per dyr (kg TS/dag).');
+
+  const x = løsFordeling(prøver.map(p => brukes.map(q => tall(p[q.k]))), brukes.map(q => tall(gm[q.k])), brukes.map(q => q.skala), lo, hi);
+  const verdi = (andeler, q) => prøver.every(p => String(p[q.k] ?? '').trim() !== '') ? andeler.reduce((s, a, i) => s + a * tall(prøver[i][q.k]), 0) : null;
+  const tsProsent = andeler => { const d = andeler.reduce((s, a, i) => s + a / (tall(prøver[i].ts) / 100), 0); return d > 0 ? 100 / d : null; };
+  const nåAndel = nåSum > 0 ? nåTs.map(t => t / nåSum) : null;
+  const vis = (v, q) => v == null ? '–' : fmt(v, q.des);
+
+  let h = varsler.map(v => `<p class="varsel">${esc(v)}</p>`).join('');
+  if (brukes.length && kgTs > 0) {
+    h += `<table><thead><tr><th>Prøve</th><th class="tall">Andel</th><th class="tall">kg TS/dyr</th><th class="tall">kg/dyr</th><th class="tall">Nå kg/dyr</th></tr></thead><tbody>` +
+      prøver.map((p, i) => {
+        const ts = kgTs * x[i], i0 = r.ingredienser.find(n => lagerNøkkel(n.navn) === lagerNøkkel(p.ing || p.navn));
+        return `<tr><td>${esc(p.navn || '(uten navn)')}</td><td class="tall"><b>${fmt(x[i] * 100, 0)} %</b></td>
+          <td class="tall">${fmt(ts, 1)}</td><td class="tall"><b>${fmt(ts / (tall(p.ts) / 100), 1)}</b></td>
+          <td class="tall">${i0 ? fmt(tall(i0.kg), 1) : '–'}</td></tr>`;
+      }).join('') + `</tbody></table>`;
+  }
+  h += `<table><thead><tr><th>Grovfôrdelen</th><th class="tall">Mål</th><th class="tall">Forslag</th><th class="tall">Nå</th></tr></thead><tbody>` +
+    PARAM.map(q => {
+      const m = String(gm[q.k] ?? '').trim() !== '' ? tall(gm[q.k]) : null, f = brukes.length ? verdi(x, q) : null;
+      const kl = m != null && f != null ? (Math.abs(f - m) <= q.skala / 3 ? 'nær' : 'fjern') : '';
+      return `<tr><td>${q.navn} <span class="lite" style="display:inline">${q.enhet}</span></td><td class="tall">${m == null ? '–' : fmt(m, q.des)}</td>
+        <td class="tall ${kl}"><b>${vis(f, q)}</b></td><td class="tall">${nåAndel ? vis(verdi(nåAndel, q), q) : '–'}</td></tr>`;
+    }).join('') +
+    `<tr><td>TS % i grovfôret</td><td class="tall">–</td><td class="tall"><b>${brukes.length ? fmt(tsProsent(x), 1) : '–'}</b></td><td class="tall">${nåAndel ? fmt(tsProsent(nåAndel), 1) : '–'}</td></tr>` +
+    `<tr><td>Grovfôr kg TS/dyr</td><td class="tall">${tall(gm.kgTs) > 0 ? fmt(kgTs, 1) : '–'}</td><td class="tall"><b>${brukes.length && kgTs > 0 ? fmt(kgTs, 1) : '–'}</b></td><td class="tall">${nåSum > 0 ? fmt(nåSum, 1) : '–'}</td></tr>` +
+    `</tbody></table>`;
+  ut.innerHTML = h;
+  if (brukes.length && kgTs > 0) {
+    sisteFordeling = prøver.map((p, i) => ({ p, kg: kgTs * x[i] / (tall(p.ts) / 100) }));
+    $('brukFordeling').disabled = false;
+  }
+}
+
+$('brukFordeling').onclick = () => {
+  if (!sisteFordeling) return;
+  let endret = 0;
+  for (const { p, kg } of sisteFordeling) {
+    const navn = (p.ing || p.navn || '').trim();
+    if (!navn) continue;
+    const rad = [...$('ingredienser').children].find(d => lagerNøkkel(d.querySelector('.navn').value) === lagerNøkkel(navn));
+    const kgAvr = Math.round(kg * 10) / 10;
+    if (rad) {
+      rad.querySelector('.kg').value = kgAvr; rad.querySelector('.ts').value = p.ts; endret++;
+    } else if (kgAvr > 0) {
+      leggTilRad({ navn, kg: kgAvr, ts: p.ts, enhet: 'kg', per: '' }, false); endret++;
+    }
+    if (!p.ing) p.ing = navn;
+  }
+  beregn(); visProver(); beregnFordeling();
+  kortMelding('fordelingMelding', endret ? `Resepten er oppdatert med ${endret} grovfôr. Sjekk resultatet over.` : 'Gi prøvene navn først.', 6000);
+};
+
 // ---------- Resepter ----------
 function lagreResept() {
   lesSkjema();
@@ -927,7 +1133,7 @@ function slettResept() {
 $('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
-  if (e.target.closest('#lagerTabell, #synk') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
+  if (e.target.closest('#lagerTabell, #synk, #grovfor') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
   beregn();
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
