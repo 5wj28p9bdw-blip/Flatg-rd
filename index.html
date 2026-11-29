@@ -174,7 +174,8 @@
 
 <section class="ikke-utskrift">
   <h2>Fôrlager</h2>
-  <p class="hint" style="margin-top:0">Legg inn hva du har på lager. Forbruket regnes ut fra resepten over og antall dyr.</p>
+  <p class="hint" style="margin-top:0">Legg inn hva du har på lager. Forbruket regnes ut fra resepten over og antall dyr.
+    For silo: sett typen til <b>Silo</b> under Ingredienser, så får du knappen <b>«📐 Regn ut fra mål»</b> her.</p>
   <table id="lagerTabell">
     <thead><tr><th>Fôrmiddel</th><th class="tall">På lager</th><th class="tall">Bruk per dag</th><th class="tall">Rekker</th></tr></thead>
     <tbody></tbody>
@@ -212,9 +213,14 @@
   </div>
 </section>
 
+<p class="hint" style="text-align:center;margin:20px 0 30px">
+  Versjon <span id="versjon"></span> ·
+  <button class="sek liten" id="oppdaterKnapp" onclick="oppdaterApp()">↻ Oppdater appen</button>
+</p>
 </main>
 
 <script>
+const VERSJON = '7 (29.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -742,8 +748,25 @@ document.querySelector('main').addEventListener('input', e => {
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
 lastInn();
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+$('versjon').textContent = VERSJON;
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
+  const haddeEldre = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Når en ny versjon tar over, last siden på nytt én gang så den nye versjonen vises.
+  let lastetPåNytt = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!haddeEldre || lastetPåNytt) return;
+    lastetPåNytt = true; location.reload();
+  });
+}
+async function oppdaterApp() {
+  $('oppdaterKnapp').textContent = 'Oppdaterer …';
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update();
+    for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) {}
+  location.reload();
 }
 </script>
 <script type="module" src="sync.js"></script>

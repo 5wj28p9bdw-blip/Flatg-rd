@@ -1,5 +1,5 @@
 // Lagrer appen på telefonen så den virker uten nett.
-const CACHE = 'forblanding-v6';
+const CACHE = 'forblanding-v7';
 const FILER = ['./', './index.html', './manifest.json', './ikon-192.png', './ikon-512.png', './ikon-180.png', './sync.js', './firebase-config.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILER)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
@@ -10,7 +10,10 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // Bare appens egne filer og Firebase-biblioteket; Firestore håndterer selv sin egen frakoblede lagring.
   if (url.origin !== location.origin && url.hostname !== 'www.gstatic.com') return;
-  e.respondWith(fetch(e.request).then(r => {
-    const kopi = r.clone(); caches.open(CACHE).then(c => c.put(e.request, kopi)); return r;
+  // Appens egne filer hentes forbi nettleserens HTTP-mellomlager, så nyeste versjon alltid brukes når du har nett.
+  const hent = url.origin === location.origin ? fetch(e.request, { cache: 'no-cache' }) : fetch(e.request);
+  e.respondWith(hent.then(r => {
+    if (r.ok) { const kopi = r.clone(); caches.open(CACHE).then(c => c.put(e.request, kopi)); }
+    return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
