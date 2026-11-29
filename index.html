@@ -66,6 +66,11 @@
   #resultat tr.sum td { font-weight:700; border-top:2px solid #333; }
   #lagerTabell input { padding:6px; text-align:right; max-width:110px; margin-left:auto; display:block; }
   .lavt { color:var(--rød); font-weight:700; }
+  button.liten { font-size:.8rem; padding:4px 8px; min-height:32px; margin-top:4px; }
+  tr.malrad > td { border-bottom:1px solid #eee; padding:0 0 10px; }
+  .malboks { background:var(--lys); border-radius:8px; padding:12px; }
+  .malboks input { text-align:right; max-width:none !important; margin:0 !important; }
+  .malboks .volum { font-size:1.15rem; margin:10px 0 0; }
   #loggListe details { border-bottom:1px solid #eee; padding:8px 0; }
   #loggListe summary { cursor:pointer; display:flex; gap:8px; flex-wrap:wrap; }
   #loggListe summary b { margin-left:auto; font-variant-numeric:tabular-nums; }
@@ -174,6 +179,7 @@
     <thead><tr><th>Fôrmiddel</th><th class="tall">På lager</th><th class="tall">Bruk per dag</th><th class="tall">Rekker</th></tr></thead>
     <tbody></tbody>
   </table>
+  <p class="hint" id="lagerMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
 
 <section class="ikke-utskrift">
@@ -527,11 +533,12 @@ function lagerKg(k, ing) {
   const { e, per } = enhetAv(ing);
   return e === 'kg' ? v : per > 0 ? v * per : null;
 }
+const lagerObj = k => (data.lager[k] && typeof data.lager[k] === 'object') ? data.lager[k] : {};
 // Legg til (+) eller trekk fra (−) kg på lageret. Returnerer true hvis det ble endret.
 function endreLager(k, kg, ing = finnIng(k)) {
   const v = lagerIEnhet(k, ing), d = iEnhet(kg, ing);
   if (v == null || d == null) return false;
-  data.lager[k] = { v: Math.max(0, Math.round((v + d) * 1000) / 1000), e: enhetAv(ing).e };
+  data.lager[k] = { ...lagerObj(k), v: Math.max(0, Math.round((v + d) * 1000) / 1000), e: enhetAv(ing).e };
   return true;
 }
 
@@ -545,22 +552,84 @@ function visLager(r) {
   if (sig !== lagerSignatur) {
     lagerSignatur = sig;
     tb.innerHTML = ings.map(i => {
-      const k = lagerNøkkel(i.navn), E = ENHETER[enhetAv(i).e];
+      const k = lagerNøkkel(i.navn), e = enhetAv(i).e, E = ENHETER[e];
       return `<tr data-k="${esc(k)}">
-        <td>${esc(i.navn)}</td>
+        <td>${esc(i.navn)}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button>` : ''}</td>
         <td class="tall"><input type="number" min="0" step="${E.steg}" inputmode="decimal" aria-label="På lager ${esc(i.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
         <td class="tall bruk"></td>
-        <td class="tall rekker"></td></tr>`;
+        <td class="tall rekker"></td></tr>` + (e === 'silo' ? malRad(k) : '');
     }).join('');
-    tb.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+    tb.querySelectorAll('tr[data-k] > td > input').forEach(inp => inp.addEventListener('input', () => {
       const k = inp.closest('tr').dataset.k;
       const ing = data.resepter[aktiv].ingredienser.find(i => lagerNøkkel(i.navn) === k);
-      if (inp.value === '') delete data.lager[k]; else data.lager[k] = { v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
+      if (inp.value === '') delete data.lager[k]; else data.lager[k] = { ...lagerObj(k), v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
       oppdaterLagerTall(data.resepter[aktiv]);
       lagre();
     }));
+    tb.querySelectorAll('[data-mal]').forEach(b => b.onclick = () => åpneMal(b.closest('tr').dataset.k));
   }
   oppdaterLagerTall(r);
+}
+
+// ---------- Silo fra mål ----------
+const MÅL_FELT = { l: 'Lengde igjen (m)', b: 'Bredde (m)', d: 'Diameter (m)', h: 'Høyde, snitt (m)' };
+function malRad(k) {
+  const felt = f => `<div class="mf-${f}"><label>${MÅL_FELT[f]}</label><input class="m-${f}" type="number" min="0" step="0.1" inputmode="decimal"></div>`;
+  return `<tr class="malrad" data-for="${esc(k)}" hidden><td colspan="4"><div class="malboks">
+    <div class="rad">
+      <div><label>Silotype</label><select class="m-form"><option value="plan">Plansilo / stakk</option><option value="taarn">Tårnsilo (rund)</option></select></div>
+      ${felt('l')}${felt('b')}${felt('d')}${felt('h')}
+    </div>
+    <p class="volum"></p>
+    <div class="knapper"><button class="m-bruk">Sett lager</button><button class="sek m-lukk">Lukk</button></div>
+    <p class="hint">Plansilo: mål lengden fra fronten der du tar ut og til enden. Er toppen ujevn eller buet, bruk snitthøyden
+      (mål på flere steder). Har siloen skrå vegger, bruk snittet av bredden i topp og bunn. Tårnsilo: mål høyden på fôret som er igjen.</p>
+  </div></td></tr>`;
+}
+function siloVolum(m) {
+  const t = f => tall(m[f]);
+  return m.form === 'taarn' ? Math.PI * (t('d') / 2) ** 2 * t('h') : t('l') * t('b') * t('h');
+}
+function lesMål(rad) {
+  const m = { form: rad.querySelector('.m-form').value };
+  for (const f of Object.keys(MÅL_FELT)) m[f] = rad.querySelector('.m-' + f).value;
+  return m;
+}
+function visMål(rad) {
+  const m = lesMål(rad), taarn = m.form === 'taarn';
+  rad.querySelector('.mf-l').hidden = taarn; rad.querySelector('.mf-b').hidden = taarn;
+  rad.querySelector('.mf-d').hidden = !taarn;
+  const vol = siloVolum(m), ing = finnIng(rad.dataset.for);
+  const { per } = enhetAv(ing), r = data.resepter[aktiv];
+  const brukKg = tall(ing?.kg) * tall(r.antallDyr) * (1 + tall(r.svinn) / 100);
+  const ekstra = vol > 0 && per > 0 ? ` ≈ ${fmt(vol * per / 1000, 1)} tonn` + (brukKg > 0 ? `, rekker ca. ${fmt(vol * per / brukKg, 0)} dager` : '') : '';
+  rad.querySelector('.volum').innerHTML = vol > 0 ? `<b>= ${fmt(vol, 1)} m³</b>${ekstra}` : '<span class="hint">Fyll inn målene.</span>';
+  rad.querySelector('.m-bruk').disabled = !(vol > 0);
+  rad.querySelector('.m-bruk').textContent = vol > 0 ? `Sett lager til ${fmt(vol, 1)} m³` : 'Sett lager';
+}
+function åpneMal(k) {
+  const rad = [...document.querySelectorAll('tr.malrad')].find(tr => tr.dataset.for === k);
+  if (!rad) return;
+  if (!rad.hidden) { rad.hidden = true; return; }
+  const m = lagerObj(k).mål || {};
+  rad.querySelector('.m-form').value = m.form === 'taarn' ? 'taarn' : 'plan';
+  for (const f of Object.keys(MÅL_FELT)) rad.querySelector('.m-' + f).value = m[f] ?? '';
+  if (!rad.dataset.koblet) {
+    rad.dataset.koblet = '1';
+    rad.querySelectorAll('input, select').forEach(el => el.addEventListener('input', () => visMål(rad)));
+    rad.querySelector('.m-lukk').onclick = () => { rad.hidden = true; };
+    rad.querySelector('.m-bruk').onclick = () => {
+      const mål = lesMål(rad), vol = siloVolum(mål);
+      if (!(vol > 0)) return;
+      data.lager[k] = { ...lagerObj(k), v: Math.round(vol * 10) / 10, e: 'silo', mål };
+      rad.hidden = true;
+      oppdaterLagerTall(data.resepter[aktiv]); lagre();
+      kortMelding('lagerMelding', `Silolager satt til ${fmt(vol, 1)} m³.`, 6000);
+    };
+  }
+  rad.hidden = false;
+  visMål(rad);
+  rad.querySelector(m.form === 'taarn' ? '.m-d' : '.m-l').focus();
 }
 
 function oppdaterLagerTall(r) {
