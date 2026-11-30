@@ -148,10 +148,18 @@
     <div class="knapper">
       <button class="sek" id="nyProve">＋ Legg til prøve</button>
       <button class="sek" id="pdfKnapp">📄 Hent prøver fra PDF</button>
+      <button class="sek" id="katKnapp">📦 Legg til kraftfôr fra liste</button>
       <input type="file" id="pdfFil" accept="application/pdf,.pdf" multiple hidden>
     </div>
     <p class="hint" id="pdfMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
     <div id="pdfForhand"></div>
+    <div id="katPanel" class="malboks" style="margin-top:12px" hidden>
+      <h3>Kraftfôr med oppgitte verdier</h3>
+      <p class="hint" style="margin-top:0">Kryss av for kraftfôrene du bruker. Verdiene er hentet fra leverandørenes produktsider –
+        kontroller mot deklarasjonen, og fyll inn TS % etterpå.</p>
+      <div id="katListe"></div>
+      <div class="knapper"><button id="katLeggTil">Legg til valgte</button><button class="sek" id="katLukk">Lukk</button></div>
+    </div>
     <h3>Mål for grovfôrdelen</h3>
     <div class="rad">
       <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
@@ -318,7 +326,7 @@
 </main>
 
 <script>
-const VERSJON = '15 (30.11.2026)';
+const VERSJON = '16 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -995,6 +1003,25 @@ const KRAFTKATALOG = {
 };
 const KRAFTNAVN = [...Object.keys(KRAFTKATALOG), 'Formel Elite Høg', 'Formel Elite Låg', 'Formel Fiber Elite', 'Formel Premium',
   'Formel Energi Premium', 'Formel Optima', 'Formel Favør', 'Formel Basis', 'Formel Mer Mjølk'];
+function visKatalog() {
+  const finnes = n => data.prover.some(p => p.type === 'kraft' && String(p.navn).trim().toLowerCase() === n.toLowerCase());
+  $('katListe').innerHTML = Object.entries(KRAFTKATALOG).map(([n, k]) => `<label class="valg" style="margin:6px 0">
+      <input type="checkbox" value="${esc(n)}" ${finnes(n) ? 'disabled checked' : ''}>
+      <span><b>${esc(n)}</b> <span class="hint">NEL20 ${fmt(k.nel, 2)} · AAT20 ${k.aat ?? '–'} · PBV20 ${k.pbv ?? '–'}${finnes(n) ? ' · finnes allerede' : ''}</span></span></label>`).join('');
+}
+$('katKnapp').onclick = () => { const p = $('katPanel'); p.hidden = !p.hidden; if (!p.hidden) visKatalog(); };
+$('katLukk').onclick = () => { $('katPanel').hidden = true; };
+$('katLeggTil').onclick = () => {
+  const valgt = [...$('katListe').querySelectorAll('input:checked:not(:disabled)')].map(i => i.value);
+  for (const n of valgt) {
+    const k = KRAFTKATALOG[n];
+    data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'kraft', navn: n, ing: '', ts: '',
+      nel: String(k.nel), aat: k.aat == null ? '' : String(k.aat), pbv: k.pbv == null ? '' : String(k.pbv), ndf: '', kilde: k.kilde });
+  }
+  $('katPanel').hidden = true;
+  lagre(); visProver(); visKraftValg(); beregnFordeling();
+  kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} kraftfôr. Fyll inn TS % og velg hvilket fôrmiddel i resepten det gjelder.` : 'Ingen kraftfôr valgt.', 8000);
+};
 $('fkProdukter').innerHTML = KRAFTNAVN.map(n => `<option value="${esc(n)}">${KRAFTKATALOG[n] ? 'med forslag til verdier' : 'fyll inn fra deklarasjonen'}</option>`).join('');
 
 const PRØVEFELT = [
