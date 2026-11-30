@@ -95,117 +95,58 @@
   #grovfor h3, #kraftfor h3 { font-size:.95rem; margin:16px 0 6px; color:var(--grønn); }
   #fordelingRes table { margin-top:8px; }
   #fordelingRes .nær { color:var(--grønn); } #fordelingRes .fjern { color:var(--rød); }
+  header { padding:10px 16px; } header h1 { font-size:1.15rem; }
+  #faner { position:sticky; top:0; z-index:5; display:flex; background:var(--grønn); padding:0 6px; gap:2px; overflow-x:auto; }
+  #faner button { flex:1 1 0; background:none; color:#d8ead9; border-radius:0; padding:10px 4px; font-size:.9rem; font-weight:600;
+    border-bottom:3px solid transparent; min-height:44px; white-space:nowrap; }
+  #faner button[aria-current="page"] { color:#fff; border-bottom-color:#fff; }
+  .tittelrad { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .tittelrad h2 { margin:0; } .tittelrad select { width:auto; max-width:100%; }
+  .steg h2 { display:flex; align-items:center; gap:10px; }
+  .steg .nr { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--grønn); color:#fff; font-size:.95rem; }
+  details.mer { margin-top:14px; border-top:1px solid #eee; padding-top:10px; }
+  details.mer > summary { cursor:pointer; font-weight:600; color:var(--grønn); padding:6px 0; }
+  #forslag h3, #kraftfor h3 { font-size:.95rem; margin:16px 0 6px; color:var(--grønn); }
   @media print { header, .ikke-utskrift { display:none !important; } section { border:0; } }
 </style>
 </head>
 <body>
-<header><h1>🐄 Fôrblanding – kalkulator</h1></header>
+<header><h1>🐄 Fôrblanding</h1></header>
+<nav id="faner" class="ikke-utskrift" aria-label="Sider">
+  <button data-fane="blanding">Blanding</button>
+  <button data-fane="plan">Fôrplan</button>
+  <button data-fane="lager">Lager</button>
+  <button data-fane="logg">Logg</button>
+  <button data-fane="mer">Mer</button>
+</nav>
 <main>
 
-<section class="ikke-utskrift">
-  <h2>Resept</h2>
-  <div class="rad">
-    <div>
-      <label for="reseptvalg">Lagrede resepter</label>
-      <select id="reseptvalg"></select>
-    </div>
-    <div>
-      <label for="reseptnavn">Navn på resept</label>
-      <input id="reseptnavn" placeholder="f.eks. Melkekyr vinter">
-    </div>
+<!-- ================= BLANDING ================= -->
+<section data-fane="blanding">
+  <div class="tittelrad">
+    <h2 id="resultatTittel">Resultat</h2>
+    <select id="reseptvalg" aria-label="Velg resept" class="ikke-utskrift"></select>
   </div>
-  <div class="knapper">
-    <button onclick="lagreResept()">💾 Lagre resept</button>
-    <button class="sek" onclick="nyResept()">＋ Ny resept</button>
-    <button class="sek" id="slettKnapp" onclick="slettResept()">🗑 Slett resept</button>
+  <div class="info" id="nokkeltall"></div>
+  <table id="resultat">
+    <thead><tr>
+      <th>Fôrmiddel</th>
+      <th class="tall">kg i blanderen</th>
+      <th class="tall">Vekta skal vise</th>
+      <th class="tall">Andel</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="varsel" id="varsel"></p>
+  <div class="knapper ikke-utskrift">
+    <button id="registrerKnapp" onclick="registrer()">✓ Registrer blanding</button>
+    <button class="sek" id="kopierKnapp" onclick="kopier()">📋 Kopier resultat</button>
   </div>
-  <p class="hint" id="melding" aria-live="polite"></p>
+  <label class="valg ikke-utskrift"><input type="checkbox" id="trekkLager" checked> Trekk mengdene fra fôrlageret når jeg registrerer</label>
+  <p class="hint" id="registrerMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
 
-<section class="ikke-utskrift">
-  <h2>Ingredienser (per dyr per dag)</h2>
-  <p class="hint" style="margin-top:0">Rekkefølgen er den du fyller blanderen i – bruk pilene for å flytte.</p>
-  <div class="ing-hode"><span></span><span>Fôrmiddel</span><span>kg/dyr/dag</span><span>TS %</span><span>Type</span><span>kg per enhet</span><span></span></div>
-  <div id="ingredienser"></div>
-  <div class="knapper">
-    <button class="sek" onclick="leggTilRad()">＋ Legg til fôrmiddel</button>
-  </div>
-  <label class="valg"><input type="checkbox" id="tsLas" checked> Når jeg endrer TS %, juster kg så dyra får like mye tørrstoff</label>
-  <p class="hint">TS % er valgfritt. Velg type for grovfôret: <b>Rundball</b> (fyll inn kg per ball) eller <b>Silo</b> (fyll inn egenvekt i kg per m³) – da viser appen antall baller eller m³, og lageret føres i samme enhet. Typisk egenvekt i plansilo er 600–800 kg/m³ avhengig av tørrstoff og pakking; vei gjerne en prøve.</p>
-  <p class="hint" id="tsMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
-</section>
-
-<section class="ikke-utskrift" id="grovfor">
-  <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Grovfôrprøver og fordeling
-    <button class="sek liten" id="grovVis" aria-expanded="false">Vis</button></h2>
-  <div id="grovInnhold" hidden>
-    <p class="hint" style="margin-top:0">Kraftfôr: velg typen «Kraftfôr» og fyll inn verdiene fra fôrdeklarasjonen (følgeseddelen eller produktsiden hos Felleskjøpet) – NEL20, AAT20 og PBV20 per kg TS og TS %.</p>
-    <p class="hint">Legg inn grovfôranalysene (NorFor-verdier per kg TS) og koble hver prøve til
-      fôrmiddelet den gjelder i resepten. Appen finner fordelingen mellom prøvene som kommer nærmest målene dine.
-      Min/maks % (av grovfôr-TS) er valgfritt – f.eks. minst 30 % av en prøve som må brukes opp.
-      Grovfôr uten prøve (f.eks. høy) regnes ikke med i fordelingen.</p>
-    <div id="proveListe"></div>
-    <div class="knapper">
-      <button class="sek" id="nyProve">＋ Legg til prøve</button>
-      <button class="sek" id="pdfKnapp">📄 Hent prøver fra PDF</button>
-      <button class="sek" id="katKnapp">📦 Legg til kraftfôr fra liste</button>
-      <input type="file" id="pdfFil" accept="application/pdf,.pdf" multiple hidden>
-    </div>
-    <p class="hint" id="pdfMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
-    <div id="pdfForhand"></div>
-    <div id="katPanel" class="malboks" style="margin-top:12px" hidden>
-      <h3>Kraftfôr med oppgitte verdier</h3>
-      <p class="hint" style="margin-top:0">Kryss av for kraftfôrene du bruker. Verdiene er hentet fra leverandørenes produktsider –
-        kontroller mot deklarasjonen, og fyll inn TS % etterpå.</p>
-      <div id="katListe"></div>
-      <div class="knapper"><button id="katLeggTil">Legg til valgte</button><button class="sek" id="katLukk">Lukk</button></div>
-    </div>
-    <h3>Mål for grovfôrdelen</h3>
-    <div class="rad">
-      <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
-      <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="number" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
-      <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
-      <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
-      <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
-    </div>
-    <datalist id="fkProdukter"></datalist>
-    <p class="hint">Fyll inn bare de målene du vil styre etter – tomme felt brukes ikke. Står «kg TS/dag» tomt, brukes det grovfôret resepten har nå.</p>
-    <div id="fordelingRes"></div>
-    <div class="knapper"><button id="brukFordeling" disabled>Bruk fordelingen i resepten</button></div>
-    <p class="hint" id="fordelingMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
-    <p class="hint">Dette er en forenklet beregning på grovfôrdelen (vektet snitt per kg TS). Den erstatter ikke en full
-      fôrplan i NorFor – snakk gjerne med fôrrådgiveren om totalrasjonen.</p>
-  </div>
-</section>
-
-<section class="ikke-utskrift" id="kraftfor">
-  <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Kraftfôr for ønsket melkeytelse
-    <button class="sek liten" id="kraftVis" aria-expanded="false">Vis</button></h2>
-  <div id="kraftInnhold" hidden>
-    <p class="hint" style="margin-top:0">Blandingen dekker grunnrasjonen (vedlikehold + et visst antall kg melk). Resten gis i roboten.
-      Grovfôret regnes ut fra resepten og prøvene under «Grovfôrprøver og fordeling»; kraftfôret legges inn der som prøve med type «Kraftfôr».</p>
-    <div class="rad">
-      <div><label for="y-melk">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
-      <div><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
-      <div><label for="y-fett">Fett %</label><input id="y-fett" type="number" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
-      <div><label for="y-prot">Protein %</label><input id="y-prot" type="number" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
-      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="number" min="0" step="10" inputmode="decimal" placeholder="600"></div>
-      <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
-      <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
-      <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
-    </div>
-    <div id="kraftRes"></div>
-    <div class="knapper"><button id="brukKraft" disabled>Bruk i resepten</button></div>
-    <div id="helBlanding"></div>
-    <div class="knapper"><button id="brukHel" disabled hidden>Bruk hele blandingen i resepten</button></div>
-    <p class="hint" id="kraftMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
-    <p class="hint">Forenklet beregning med omtrentlige normer: energi 0,335 MJ NEL per kg<sup>0,75</sup> til vedlikehold og 3,14 MJ NEL
-      per kg EKM; AAT ca. 3,25 g per kg<sup>0,75</sup> + 48 g per kg EKM. Tar ikke hensyn til drektighet, tilvekst eller at fôrverdien
-      endres med opptaket. Bruk det som et utgangspunkt og juster etter hold og ytelse – fôrplan i NorFor gir et sikrere svar.</p>
-  </div>
-</section>
-
-<section class="ikke-utskrift">
+<section class="ikke-utskrift" data-fane="blanding">
   <h2>Blanding</h2>
   <div class="rad">
     <div>
@@ -260,28 +201,108 @@
   <p class="hint" id="vannInfo"></p>
 </section>
 
-<section>
-  <h2 id="resultatTittel">Resultat</h2>
-  <div class="info" id="nokkeltall"></div>
-  <table id="resultat">
-    <thead><tr>
-      <th>Fôrmiddel</th>
-      <th class="tall">kg i blanderen</th>
-      <th class="tall">Vekta skal vise</th>
-      <th class="tall">Andel</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-  <p class="varsel" id="varsel"></p>
-  <div class="knapper ikke-utskrift">
-    <button id="registrerKnapp" onclick="registrer()">✓ Registrer blanding</button>
-    <button class="sek" id="kopierKnapp" onclick="kopier()">📋 Kopier resultat</button>
+<section class="ikke-utskrift" data-fane="blanding">
+  <h2>Ingredienser (per dyr per dag)</h2>
+  <p class="hint" style="margin-top:0">Rekkefølgen er den du fyller blanderen i – bruk pilene for å flytte.</p>
+  <div class="ing-hode"><span></span><span>Fôrmiddel</span><span>kg/dyr/dag</span><span>TS %</span><span>Type</span><span>kg per enhet</span><span></span></div>
+  <div id="ingredienser"></div>
+  <div class="knapper">
+    <button class="sek" onclick="leggTilRad()">＋ Legg til fôrmiddel</button>
   </div>
-  <label class="valg ikke-utskrift"><input type="checkbox" id="trekkLager" checked> Trekk mengdene fra fôrlageret når jeg registrerer</label>
-  <p class="hint" id="registrerMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <label class="valg"><input type="checkbox" id="tsLas" checked> Når jeg endrer TS %, juster kg så dyra får like mye tørrstoff</label>
+  <p class="hint">TS % er valgfritt. Velg type for grovfôret: <b>Rundball</b> (fyll inn kg per ball) eller <b>Silo</b> (fyll inn egenvekt i kg per m³) – da viser appen antall baller eller m³, og lageret føres i samme enhet. Typisk egenvekt i plansilo er 600–800 kg/m³ avhengig av tørrstoff og pakking; vei gjerne en prøve.</p>
+  <p class="hint" id="tsMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
 
-<section class="ikke-utskrift">
+<section class="ikke-utskrift" data-fane="blanding">
+  <h2>Resepter</h2>
+  <div class="rad">
+    <div>
+      <label for="reseptnavn">Navn på resepten som vises</label>
+      <input id="reseptnavn" placeholder="f.eks. Melkekyr vinter">
+    </div>
+  </div>
+  <div class="knapper">
+    <button onclick="lagreResept()">💾 Lagre resept</button>
+    <button class="sek" onclick="nyResept()">＋ Ny resept</button>
+    <button class="sek" id="slettKnapp" onclick="slettResept()">🗑 Slett resept</button>
+  </div>
+  <p class="hint" id="melding" aria-live="polite"></p>
+</section>
+
+<!-- ================= FÔRPLAN ================= -->
+<section class="ikke-utskrift steg" id="grovfor" data-fane="plan">
+  <h2><span class="nr">1</span> Fôrprøver</h2>
+  <p class="hint" style="margin-top:0">Hent grovfôranalysene fra PDF og legg til kraftfôret du bruker. Velg hvilket fôrmiddel i resepten hver prøve gjelder.</p>
+    <div id="proveListe"></div>
+    <div class="knapper">
+      <button class="sek" id="nyProve">＋ Legg til prøve</button>
+      <button class="sek" id="pdfKnapp">📄 Hent prøver fra PDF</button>
+      <button class="sek" id="katKnapp">📦 Legg til kraftfôr fra liste</button>
+      <input type="file" id="pdfFil" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+    <p class="hint" id="pdfMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+    <div id="pdfForhand"></div>
+    <div id="katPanel" class="malboks" style="margin-top:12px" hidden>
+      <h3>Kraftfôr med oppgitte verdier</h3>
+      <p class="hint" style="margin-top:0">Kryss av for kraftfôrene du bruker. Verdiene er hentet fra leverandørenes produktsider –
+        kontroller mot deklarasjonen, og fyll inn TS % etterpå.</p>
+      <div id="katListe"></div>
+      <div class="knapper"><button id="katLeggTil">Legg til valgte</button><button class="sek" id="katLukk">Lukk</button></div>
+    </div>
+</section>
+
+<section class="ikke-utskrift steg" id="kraftfor" data-fane="plan">
+  <h2><span class="nr">2</span> Kyrne</h2>
+  <p class="hint" style="margin-top:0">Blandingen dekker grunnrasjonen – resten gis i roboten.</p>
+    <div class="rad">
+      <div><label for="y-melk">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
+      <div><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div><label for="y-fett">Fett %</label><input id="y-fett" type="number" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
+      <div><label for="y-prot">Protein %</label><input id="y-prot" type="number" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
+      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="number" min="0" step="10" inputmode="decimal" placeholder="600"></div>
+      <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
+      <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
+      <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
+    </div>
+  <details class="mer">
+    <summary>Mål for grovfôret (valgfritt)</summary>
+    <p class="hint">Styr fordelingen mellom grovfôrprøvene etter energi, protein eller fiber. Tomme felt brukes ikke.
+      Min/maks % per prøve settes på prøvene i steg 1.</p>
+    <div class="rad">
+      <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
+      <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="number" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
+      <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
+      <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
+    </div>
+  </details>
+  <datalist id="fkProdukter"></datalist>
+</section>
+
+<section class="ikke-utskrift steg" id="forslag" data-fane="plan">
+  <h2><span class="nr">3</span> Forslag til blanding</h2>
+  <div id="helBlanding"></div>
+  <div class="knapper"><button id="brukHel" disabled hidden>✓ Bruk forslaget i resepten</button></div>
+  <p class="hint" id="kraftMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <details class="mer">
+    <summary>Kraftfôr i roboten, AAT og PBV</summary>
+    <div id="kraftRes"></div>
+    <div class="knapper"><button class="sek" id="brukKraft" disabled>Bruk i resepten</button></div>
+  </details>
+  <details class="mer">
+    <summary>Fordelingen av grovfôret</summary>
+    <div id="fordelingRes"></div>
+    <div class="knapper"><button class="sek" id="brukFordeling" disabled>Bruk fordelingen i resepten</button></div>
+    <p class="hint" id="fordelingMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  </details>
+  <p class="hint">Forenklet beregning med omtrentlige normer: energi 0,335 MJ NEL per kg<sup>0,75</sup> til vedlikehold og 3,14 MJ NEL
+    per kg EKM; AAT ca. 3,25 g per kg<sup>0,75</sup> + 48 g per kg EKM. Tar ikke hensyn til drektighet, tilvekst eller at fôrverdien
+    endres med opptaket. Bruk det som et utgangspunkt – fôrplan i NorFor gir et sikrere svar.</p>
+</section>
+
+<!-- ================= LAGER / LOGG / MER ================= -->
+<section class="ikke-utskrift" data-fane="lager">
   <h2>Fôrlager</h2>
   <p class="hint" style="margin-top:0">Legg inn hva du har på lager. Forbruket regnes ut fra resepten over og antall dyr.
     For silo: sett typen til <b>Silo</b> under Ingredienser, så får du knappen <b>«📐 Regn ut fra mål»</b> her.</p>
@@ -292,13 +313,13 @@
   <p class="hint" id="lagerMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
 
-<section class="ikke-utskrift">
+<section class="ikke-utskrift" data-fane="logg">
   <h2>Logg over blandinger</h2>
   <div id="loggListe"></div>
   <div class="knapper"><button class="sek" id="flereLogg" onclick="loggAntall += 20; visLogg()" hidden>Vis flere</button></div>
 </section>
 
-<section class="ikke-utskrift" id="synk">
+<section class="ikke-utskrift" id="synk" data-fane="mer">
   <h2>Synkronisering mellom enheter</h2>
   <p id="synkStatus" class="hint">Laster …</p>
   <div id="synkAv" hidden>
@@ -322,14 +343,14 @@
   </div>
 </section>
 
-<p class="hint" style="text-align:center;margin:20px 0 30px">
+<p class="hint" data-fane="mer" style="text-align:center;margin:20px 0 30px">
   Versjon <span id="versjon"></span> ·
   <button class="sek liten" id="oppdaterKnapp" onclick="oppdaterApp()">↻ Oppdater appen</button>
 </p>
 </main>
 
 <script>
-const VERSJON = '17 (30.11.2026)';
+const VERSJON = '18 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1034,12 +1055,6 @@ const PRØVEFELT = [
 let sisteFordeling = null;
 let sisteAndeler = null;   // grovfôrandeler fra siste fordeling: { id: andel }
 
-$('grovVis').onclick = () => {
-  const vis = $('grovInnhold').hidden;
-  $('grovInnhold').hidden = !vis; $('grovVis').textContent = vis ? 'Skjul' : 'Vis';
-  $('grovVis').setAttribute('aria-expanded', vis); skrivLokalt('forblanding_grovvis', vis);
-};
-if (lesLokalt('forblanding_grovvis')) $('grovVis').click();
 
 function visProver() {
   $('proveListe').innerHTML = data.prover.length ? data.prover.map(p => `
@@ -1231,12 +1246,6 @@ const NORM = { nelVedl: 0.335, nelEkm: 3.14, aatVedl: 3.25, aatEkm: 48 };
 const ekm = (melk, fett, prot) => melk * (0.383 * fett + 0.242 * prot + 0.7832) / 3.1138;
 let sisteKraft = null;
 
-$('kraftVis').onclick = () => {
-  const vis = $('kraftInnhold').hidden;
-  $('kraftInnhold').hidden = !vis; $('kraftVis').textContent = vis ? 'Skjul' : 'Vis';
-  $('kraftVis').setAttribute('aria-expanded', vis); skrivLokalt('forblanding_kraftvis', vis);
-};
-if (lesLokalt('forblanding_kraftvis')) $('kraftVis').click();
 
 function visKraftValg() {
   const kraft = data.prover.filter(p => p.type === 'kraft');
@@ -1248,7 +1257,7 @@ function visKraftValg() {
     sel.value = kraft.some(p => p.id === yt[f]) ? yt[f] : kraft[0]?.id ?? '';
   }
 }
-document.querySelectorAll('#kraftfor input, #kraftfor select').forEach(el => el.addEventListener('input', () => {
+document.querySelectorAll('[id^="y-"]').forEach(el => el.addEventListener('input', () => {
   const r = data.resepter[aktiv];
   r.ytelse = { ...(r.ytelse || {}), [el.id.slice(2)]: el.value };
   lagre(); beregnKraft();
@@ -1425,7 +1434,8 @@ $('brukHel').onclick = () => {
     if (!l.p.ing) l.p.ing = navn;
   }
   beregn(); visProver();
-  kortMelding('kraftMelding', 'Hele blandingen er lagt inn i resepten. Sjekk resultatet og «vekta skal vise».', 7000);
+  visFane('blanding');
+  kortMelding('registrerMelding', '✓ Forslaget fra fôrplanen er lagt inn i resepten. Sjekk «vekta skal vise».', 8000);
 };
 
 $('brukKraft').onclick = () => {
@@ -1465,10 +1475,22 @@ function slettResept() {
 $('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
-  if (e.target.closest('#lagerTabell, #synk, #grovfor, #kraftfor') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
+  if (e.target.closest('#lagerTabell, #synk, #grovfor, #kraftfor, #forslag') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
   beregn();
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
+// ---------- Faner ----------
+const FANER = ['blanding', 'plan', 'lager', 'logg', 'mer'];
+function visFane(f) {
+  if (!FANER.includes(f)) f = 'blanding';
+  document.querySelectorAll('main [data-fane]').forEach(el => { el.hidden = el.dataset.fane !== f; });
+  document.querySelectorAll('#faner button').forEach(b => b.setAttribute('aria-current', b.dataset.fane === f ? 'page' : 'false'));
+  skrivLokalt('forblanding_fane', f);
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('#faner button').forEach(b => b.onclick = () => visFane(b.dataset.fane));
+visFane(lesLokalt('forblanding_fane') || 'blanding');
+
 lastInn();
 $('versjon').textContent = VERSJON;
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
