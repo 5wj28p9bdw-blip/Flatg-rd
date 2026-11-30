@@ -249,10 +249,10 @@
     <p class="hint" id="pdfMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
     <div id="pdfForhand"></div>
     <div id="katPanel" class="malboks" style="margin-top:12px" hidden>
-      <h3>Kraftfôr med oppgitte verdier</h3>
-      <p class="hint" style="margin-top:0">Kryss av for kraftfôrene du bruker. Verdiene er hentet fra leverandørenes produktsider –
-        kontroller mot deklarasjonen, og fyll inn TS % etterpå.</p>
-      <div id="katListe"></div>
+      <h3>Kraftfôr fra Felleskjøpet</h3>
+      <p class="hint" style="margin-top:0">Kryss av for kraftfôrene du bruker. Verdiene er fra Felleskjøpets fôrtabell (TS, NEL20, AAT20, PBV20, NDF).</p>
+      <input id="katSok" type="search" placeholder="Søk, f.eks. Elite eller Natura" aria-label="Søk i kraftfôrlisten" style="margin-bottom:6px">
+      <div id="katListe" style="max-height:340px;overflow:auto"></div>
       <div class="knapper"><button id="katLeggTil">Legg til valgte</button><button class="sek" id="katLukk">Lukk</button></div>
     </div>
 </section>
@@ -363,7 +363,7 @@
 </main>
 
 <script>
-const VERSJON = '20 (30.11.2026)';
+const VERSJON = '21 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -429,8 +429,10 @@ window.app = {
       data = { resepter: nye.resepter, lager: nye.lager ?? data.lager, logg: nye.logg ?? data.logg, prover: nye.prover ?? data.prover };
       const i = data.resepter.findIndex(r => r.navn === navn);
       aktiv = i >= 0 ? i : Math.min(aktiv, data.resepter.length - 1);
+      const migrert = typeof migrerKraft === 'function' && migrerKraft();
       skrivLokalt(NØKKEL, data);
       lastInn();
+      if (migrert) lagre();   // send de nye verdiene til de andre enhetene
     };
     // Ikke bytt ut skjemaet midt i tastingen: vent til feltet forlates eller det har vært stille i 2,5 s.
     clearTimeout(ventSett);
@@ -1138,38 +1140,88 @@ const PARAM = [
   { k: 'pbv', navn: 'PBV20', enhet: 'g/kg TS',  skala: 10,  des: 0 },
   { k: 'ndf', navn: 'NDF',   enhet: 'g/kg TS',  skala: 20,  des: 0 },
 ];
-// Kraftfôr med oppgitte NorFor-verdier (per kg TS) fra leverandørenes produktsider / faggrunnlag.
-// Hentet via søk 30.11.2026 – ikke kontrollert mot deklarasjonen. TS % er ikke oppgitt og må fylles inn.
+// Kraftfôr fra Felleskjøpet (FKA) – verdier fra fôrtabellen brukeren sendte 30.11.2026.
+// TS i % (tabellen: g/kg), NEL20 MJ, AAT20/PBV20/NDF g – per kg TS.
+const KILDE_FK = 'Felleskjøpets fôrtabell (sendt inn 30.11.2026)';
 const KRAFTKATALOG = {
-  'Formel Elite Normal': { nel: 7.08, aat: 122, pbv: 19, kilde: 'Felleskjøpet – verdier for Formel Elite 80 (gammelt navn), fra «Oppdatert faggrunnlag for redusert fosforutslipp», Rogaland 2023' },
-  'DRØV Gunstig (Strand Unikorn)': { nel: 7.0, aat: 122, pbv: 5, kilde: 'Norgesfôr/Strand Unikorn, produktside' },
-  'DRØV Energirik (Strand Unikorn)': { nel: 7.0, aat: 123, kilde: 'Norgesfôr/Strand Unikorn, produktside (PBV20 oppgitt som 10–29 – fyll inn fra deklarasjonen)' },
-  'ALKA Mjølk (Strand Unikorn)': { nel: 7.3, aat: 118, pbv: 20, kilde: 'Norgesfôr/Strand Unikorn, produktside' },
-  'DRØV Genial (Norgesfôr)': { nel: 7.3, aat: 130, pbv: 0, kilde: 'Norgesfôr, produktside (PBV-varianter: lav −20, høy 30)' },
-  'DRØV Fase 1 (Norgesfôr)': { nel: 7.5, aat: 135, pbv: 0, kilde: 'Norgesfôr, produktside (PBV-varianter: lav −20, høy 30)' },
-  'DRØV Fiber (Norgesfôr)': { nel: 6.4, aat: 107, pbv: 9, kilde: 'Norgesfôr, produktside' },
-  'DRØV 12000 (Røv Mølle)': { nel: 7.6, aat: 139, pbv: 0, kilde: 'Norgesfôr/Røv Mølle, produktside' },
+  'Formel Favør FKA': { ts: 88.7, nel: 6.67, aat: 112, pbv: 16, ndf: 203 },
+  'Formel Elite Høg FKA': { ts: 88.8, nel: 7.05, aat: 118, pbv: 32, ndf: 203 },
+  'Formel Elite Normal FKA': { ts: 89.6, nel: 7.01, aat: 119, pbv: 9, ndf: 202 },
+  'Formel Elite Låg FKA': { ts: 89.3, nel: 7.02, aat: 121, pbv: -10, ndf: 213 },
+  'Formel Premium Høg FKA': { ts: 89.5, nel: 7.09, aat: 127, pbv: 31, ndf: 190 },
+  'Formel Premium Normal FKA': { ts: 89.3, nel: 7.23, aat: 129, pbv: 10, ndf: 172 },
+  'Formel Premium Låg FKA': { ts: 89.2, nel: 7.18, aat: 128, pbv: -10, ndf: 179 },
+  'Formel Optima FKA': { ts: 88.5, nel: 7.12, aat: 134, pbv: 17, ndf: 174 },
+  'Formel Fullfôr FKA': { ts: 88.1, nel: 6.81, aat: 124, pbv: 10, ndf: 217 },
+  'Formel Profet FKA': { ts: 89, nel: 6.74, aat: 117, pbv: 10, ndf: 252 },
+  'Formel Solid Høg FKA': { ts: 89.2, nel: 6.95, aat: 123, pbv: 28, ndf: 196 },
+  'Formel Solid Normal FKA': { ts: 89.4, nel: 6.56, aat: 129, pbv: 4, ndf: 179 },
+  'Formel Solid Låg FKA': { ts: 89.8, nel: 7.18, aat: 127, pbv: -12, ndf: 181 },
+  'Formel Biff 4+ FKA': { ts: 88.8, nel: 6.58, aat: 109, pbv: 11, ndf: 232 },
+  'Formel Biff 2+ FKA': { ts: 88.4, nel: 6.59, aat: 107, pbv: 10, ndf: 197 },
+  'Formel Biff 6+ FKA': { ts: 88.4, nel: 6.06, aat: 99, pbv: 17, ndf: 317 },
+  'Formel Ammeku Konsentrat FKA': { ts: 90.9, nel: 5.89, aat: 115, pbv: 80, ndf: 218 },
+  'Formel Kalv Vekst FKA': { ts: 88.4, nel: 6.4, aat: 109, pbv: 38, ndf: 289 },
+  'Formel Kalv Premium FKA': { ts: 88, nel: 6.83, aat: 120, pbv: 49, ndf: 245 },
+  'Formel Fiber Elite FKA': { ts: 88.2, nel: 6.76, aat: 116, pbv: 15, ndf: 272 },
+  'Formel Fiber Grovfôrmangel FKA': { ts: 88.7, nel: 6.43, aat: 110, pbv: 14, ndf: 304 },
+  'FK Byggpellets': { ts: 86.5, nel: 7.28, aat: 116, pbv: -46, ndf: 168 },
+  'Formel Superkarbo FKA': { ts: 88.7, nel: 6.7, aat: 108, pbv: 1, ndf: 179 },
+  'FK Betefôr FKA': { ts: 88.5, nel: 6.16, aat: 92, pbv: -49, ndf: 379 },
+  'Formel Fiber Elite Trøndelag': { ts: 87.5, nel: 6.75, aat: 117, pbv: 13, ndf: 277 },
+  'Formel Linnea Biff FKA': { ts: 88.3, nel: 6.79, aat: 108, pbv: 5, ndf: 204 },
+  'Formel Linnea Mjølk FKA': { ts: 88.5, nel: 6.88, aat: 121, pbv: 2, ndf: 192 },
+  'FK Biff Trøndelag FKA': { ts: 87.1, nel: 6.74, aat: 106, pbv: 16, ndf: 248 },
+  'FK Kalv Blueprint': { ts: 88.1, nel: 7.07, aat: 123, pbv: 42, ndf: 204 },
+  'FK Okse G': { ts: 88.1, nel: 6.51, aat: 124, pbv: 2, ndf: 268 },
+  'Natura Mjølk Låg': { ts: 87.1, nel: 6.98, aat: 117, pbv: 6, ndf: 205 },
+  'Natura Mjølk Normal': { ts: 87.6, nel: 7.1, aat: 123, pbv: 27, ndf: 195 },
+  'Natura Drøv Karbo': { ts: 86.7, nel: 6.76, aat: 100, pbv: -35, ndf: 212 },
+  'Natura Drøv Viola': { ts: 87.4, nel: 6.8, aat: 99, pbv: 21, ndf: 219 },
+  'Natura Fiber': { ts: 89.8, nel: 5.79, aat: 96, pbv: -3, ndf: 381 },
+  'Natura Protein': { ts: 90.4, nel: 8.22, aat: 174, pbv: 178, ndf: 157 },
+  'Natura Drøv Start': { ts: 88.4, nel: 6.67, aat: 117, pbv: 47, ndf: 248 },
+  'Natura Mjølk Høg': { ts: 88, nel: 7.15, aat: 127, pbv: 45, ndf: 195 },
+  'FK Bygg pHro+ FKA': { ts: 81, nel: 6.95, aat: 105, pbv: 8, ndf: 239 },
 };
-const KRAFTNAVN = [...Object.keys(KRAFTKATALOG), 'Formel Elite Høg', 'Formel Elite Låg', 'Formel Fiber Elite', 'Formel Premium',
-  'Formel Energi Premium', 'Formel Optima', 'Formel Favør', 'Formel Basis', 'Formel Mer Mjølk'];
+for (const k of Object.values(KRAFTKATALOG)) k.kilde = KILDE_FK;
+const KRAFTNAVN = Object.keys(KRAFTKATALOG);
+// Kraftfôr lagt inn med de gamle Elite 80-tallene: bruk verdiene fra fôrtabellen
+function migrerKraft() {
+  let endret = false;
+  for (const p of data.prover) if (p.type === 'kraft' && /Elite 80/.test(p.kilde || '')) {
+    const k = KRAFTKATALOG['Formel Elite Normal FKA'];
+    Object.assign(p, { nel: String(k.nel), aat: String(k.aat), pbv: String(k.pbv), ndf: String(k.ndf), kilde: KILDE_FK });
+    if (!String(p.ts ?? '').trim()) p.ts = String(k.ts);
+    endret = true;
+  }
+  return endret;
+}
+if (migrerKraft()) skrivLokalt(NØKKEL, data);
 function visKatalog() {
   const finnes = n => data.prover.some(p => p.type === 'kraft' && String(p.navn).trim().toLowerCase() === n.toLowerCase());
   $('katListe').innerHTML = Object.entries(KRAFTKATALOG).map(([n, k]) => `<label class="valg" style="margin:6px 0">
       <input type="checkbox" value="${esc(n)}" ${finnes(n) ? 'disabled checked' : ''}>
-      <span><b>${esc(n)}</b> <span class="hint">NEL20 ${fmt(k.nel, 2)} · AAT20 ${k.aat ?? '–'} · PBV20 ${k.pbv ?? '–'}${finnes(n) ? ' · finnes allerede' : ''}</span></span></label>`).join('');
+      <span><b>${esc(n)}</b> <span class="hint">TS ${fmt(k.ts, 1)} % · NEL20 ${fmt(k.nel, 2)} · AAT20 ${k.aat} · PBV20 ${k.pbv}${finnes(n) ? ' · finnes allerede' : ''}</span></span></label>`).join('');
+  filtrerKatalog();
 }
 $('katKnapp').onclick = () => { const p = $('katPanel'); p.hidden = !p.hidden; if (!p.hidden) visKatalog(); };
 $('katLukk').onclick = () => { $('katPanel').hidden = true; };
+function filtrerKatalog() {
+  const q = $('katSok').value.trim().toLowerCase();
+  $('katListe').querySelectorAll('label').forEach(l => { l.hidden = q && !l.textContent.toLowerCase().includes(q); });
+}
+$('katSok').addEventListener('input', filtrerKatalog);
 $('katLeggTil').onclick = () => {
   const valgt = [...$('katListe').querySelectorAll('input:checked:not(:disabled)')].map(i => i.value);
   for (const n of valgt) {
     const k = KRAFTKATALOG[n];
-    data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'kraft', navn: n, ing: '', ts: '',
-      nel: String(k.nel), aat: k.aat == null ? '' : String(k.aat), pbv: k.pbv == null ? '' : String(k.pbv), ndf: '', kilde: k.kilde });
+    data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'kraft', navn: n, ing: '',
+      ts: String(k.ts), nel: String(k.nel), aat: String(k.aat), pbv: String(k.pbv), ndf: String(k.ndf), kilde: k.kilde });
   }
   $('katPanel').hidden = true;
   lagre(); visProver(); visKraftValg(); beregnFordeling();
-  kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} kraftfôr. Fyll inn TS % og velg hvilket fôrmiddel i resepten det gjelder.` : 'Ingen kraftfôr valgt.', 8000);
+  kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} kraftfôr.` : 'Ingen kraftfôr valgt.', 8000);
 };
 $('fkProdukter').innerHTML = KRAFTNAVN.map(n => `<option value="${esc(n)}">${KRAFTKATALOG[n] ? 'med forslag til verdier' : 'fyll inn fra deklarasjonen'}</option>`).join('');
 
@@ -1189,7 +1241,7 @@ function visProver() {
       ${PRØVEFELT.map(([f, l, st]) => `<div><label>${l}</label><input data-f="${f}" type="number" step="${st}" inputmode="decimal"></div>`).join('')}
       <div class="bred"><label>Fôrmiddel i resepten</label><select class="p-ing" data-f="ing"></select></div>
       <button class="ikon slett" title="Fjern prøve" aria-label="Fjern prøve">✕</button>
-      <p class="hint p-kilde" style="grid-column:1/-1;margin:0;color:#8a5a00" hidden></p>
+      <p class="hint p-kilde" style="grid-column:1/-1;margin:0" hidden></p>
     </div>`).join('') : '<p class="hint">Ingen prøver lagt inn ennå.</p>';
   $('proveListe').querySelectorAll('.prove').forEach(div => {
     const p = data.prover.find(x => x.id === div.dataset.id);
@@ -1205,7 +1257,7 @@ function visProver() {
     const visKilde = () => {
       const k = div.querySelector('.p-kilde');
       k.hidden = !p.kilde || p.type !== 'kraft';
-      k.textContent = p.kilde ? `⚠ Forslag fra ${p.kilde}. Kontroller mot deklarasjonen for ditt parti${String(p.ts ?? '').trim() ? '' : ', og fyll inn TS %'}.` : '';
+      k.textContent = p.kilde ? `Verdier fra ${p.kilde}.${String(p.ts ?? '').trim() ? '' : ' Fyll inn TS %.'}` : '';
     };
     visKilde();
     div.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
@@ -1214,7 +1266,7 @@ function visProver() {
       // Valgt et kraftfôr fra katalogen: bruk katalogens verdier (TS % beholdes)
       const kat = p.type === 'kraft' && el.dataset.f === 'navn' && KRAFTKATALOG[el.value.trim()];
       if (kat) {
-        for (const f of ['nel', 'aat', 'pbv']) {
+        for (const f of ['ts', 'nel', 'aat', 'pbv', 'ndf']) {
           p[f] = kat[f] == null ? '' : String(kat[f]); div.querySelector(`[data-f="${f}"]`).value = p[f];
         }
         p.kilde = kat.kilde;
@@ -1243,7 +1295,7 @@ function autoKoble() {
   const grov = data.prover.filter(p => p.type !== 'kraft' && ledig(p));
   let kand = grovUtenPrøve().map(i => i.navn);
   for (const p of grov) {
-    const g = gjettFôrmiddel(p.navn, kand, grov.length);
+    const g = gjettFôrmiddel(p.navn, kand, grov.length, false);   // i bakgrunnen: bare når navnet passer
     if (g) { p.ing = g; p.autoKoblet = true; kand = kand.filter(k => k !== g); endret = true; }
   }
   // Kraftfôr: ett ukoblet kraftfôr og ett kraftfôr i resepten uten prøve
@@ -1276,7 +1328,7 @@ function grovUtenPrøve() {
     && !IKKE_GROV.test(i.navn) && !(tall(i.kg) * tall(i.ts) / 100 > 0 && tall(i.kg) * tall(i.ts) / 100 < 0.5));
 }
 // Gjett hvilket fôrmiddel en prøve gjelder: samme slåttnummer, felles ord, eller eneste kandidat
-function gjettFôrmiddel(prøvenavn, kandidater, antallPrøver = 1) {
+function gjettFôrmiddel(prøvenavn, kandidater, antallPrøver = 1, tillatEneste = true) {
   const nr = t => (String(t).match(/(\d)\s*\.?\s*(?:sl|slått|slatt|slaatt)/i) || [])[1];
   const n = nr(prøvenavn);
   if (n) { const m = kandidater.filter(k => nr(k) === n); if (m.length === 1) return m[0]; }
@@ -1284,7 +1336,7 @@ function gjettFôrmiddel(prøvenavn, kandidater, antallPrøver = 1) {
   const po = ord(prøvenavn);
   const felles = kandidater.filter(k => [...ord(k)].some(w => po.has(w)));
   if (felles.length === 1) return felles[0];
-  if (kandidater.length === 1 && antallPrøver === 1) return kandidater[0];
+  if (tillatEneste && kandidater.length === 1 && antallPrøver === 1) return kandidater[0];
   return '';
 }
 
