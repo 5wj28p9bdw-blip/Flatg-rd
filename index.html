@@ -153,7 +153,7 @@
 </section>
 
 <section class="ikke-utskrift" data-fane="blanding" id="robotSeksjon">
-  <h2>🤖 Kraftfôr i roboten</h2>
+  <h2 id="robotTittel">🤖 Kraftfôr i roboten</h2>
   <div id="robotInfo"></div>
 </section>
 
@@ -249,6 +249,8 @@
   <div class="knapper">
     <button onclick="lagreResept()">💾 Lagre resept</button>
     <button class="sek" onclick="nyResept()">＋ Ny resept</button>
+    <button class="sek" onclick="nyGruppeResept('sin')">＋ Ny resept for sinkyr</button>
+    <button class="sek" onclick="nyGruppeResept('ung')">＋ Ny resept for ungdyr</button>
     <button class="sek" id="slettKnapp" onclick="slettResept()">🗑 Slett resept</button>
   </div>
   <p class="hint" id="melding" aria-live="polite"></p>
@@ -278,26 +280,33 @@
 </section>
 
 <section class="ikke-utskrift steg" id="kraftfor" data-fane="plan">
-  <h2><span class="nr">2</span> Kyrne</h2>
-  <p class="hint" style="margin-top:0">Kraftfôret fordeles mellom blandingen og roboten – vanligst er ca. 70 % i roboten. Blandingen dekker da en grunnrasjon, og roboten gir resten etter ytelse.</p>
+  <h2><span class="nr">2</span> <span id="steg2Tittel">Kyrne</span></h2>
+    <div class="rad" style="margin-bottom:10px">
+      <div><label for="y-gruppe">Dyregruppe for denne resepten</label><select id="y-gruppe">
+        <option value="melk">Melkekyr</option><option value="sin">Sinkyr</option><option value="ung">Ungdyr (kalver og kviger)</option></select></div>
+    </div>
+  <p class="hint kun-melk" style="margin-top:0">Kraftfôret fordeles mellom blandingen og roboten – vanligst er ca. 70 % i roboten. Blandingen dekker da en grunnrasjon, og roboten gir resten etter ytelse.</p>
+  <p class="hint kun-gruppe" style="margin-top:0" hidden>Alle får litt kraftfôr i blandingen – resten av kraftfôret gis på fôrbrettet.</p>
     <div class="rad">
-      <div><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="number" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
-      <div><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="number" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
-      <div><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
-      <div><label for="y-fordeling">Fordel kraftfôret</label><select id="y-fordeling">
+      <div class="kun-ung" hidden><label for="y-alder">Alder (måneder)</label><input id="y-alder" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="f.eks. 8"></div>
+      <div class="kun-gruppe" hidden><label for="y-minKraft">Kraftfôr i blandingen, minst (kg/dyr)</label><input id="y-minKraft" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0,5"></div>
+      <div class="kun-melk"><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="number" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
+      <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="number" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
+      <div class="kun-melk"><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
+      <div class="kun-melk"><label for="y-fordeling">Fordel kraftfôret</label><select id="y-fordeling">
         <option value="andel">Etter andel i roboten</option><option value="grunn">Etter kg melk blandingen dekker</option></select></div>
-      <div id="feltRobotAndel"><label for="y-robotAndel">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="number" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
+      <div id="feltRobotAndel"><label for="y-robotAndel" id="y-robotAndel-etikett">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="number" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
       <div id="feltGrunn" hidden><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
-      <div><label for="y-fett">Fett %</label><input id="y-fett" type="number" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
-      <div><label for="y-prot">Protein %</label><input id="y-prot" type="number" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
+      <div class="kun-melk"><label for="y-fett">Fett %</label><input id="y-fett" type="number" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
+      <div class="kun-melk"><label for="y-prot">Protein %</label><input id="y-prot" type="number" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
       <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="number" min="0" step="10" inputmode="decimal" placeholder="600"></div>
       <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
-      <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
+      <div><label for="y-k2" id="y-k2-etikett">Kraftfôr i roboten</label><select id="y-k2"></select></div>
       <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
       <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="number" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
     </div>
-  <div class="knapper"><button class="sek" id="finnPar">🔎 Finn kraftfôr til blanding og robot</button></div>
-  <label class="valg"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
+  <div class="knapper kun-melk"><button class="sek" id="finnPar">🔎 Finn kraftfôr til blanding og robot</button></div>
+  <label class="valg kun-melk"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
   <div id="kraftValgRes"></div>
   <details class="mer">
     <summary>Mål for grovfôret (valgfritt)</summary>
@@ -338,6 +347,7 @@
 
 <section class="ikke-utskrift steg" id="mineraler" data-fane="plan">
   <h2><span class="nr">4</span> Mineraler</h2>
+  <p class="hint" id="minAnnen" hidden>Mineralberegningen gjelder melkekyr. For sinkyr er lite kalium og kalsium viktig mot melkefeber – bruk et sinkumineral og følg rådgiverens anbefaling.</p>
   <p class="hint" style="margin-top:0">Behovet for kalsium, fosfor, magnesium, natrium og kalium sammenlignet med det grovfôr, kraftfôr og mineralblanding gir.
     Legg inn innholdet i mineralblandingen du bruker (fra sekken), så regner appen ut hvor mye som trengs.</p>
   <div class="rad">
@@ -422,7 +432,7 @@
 </main>
 
 <script>
-const VERSJON = '36 (30.11.2026)';
+const VERSJON = '37 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -564,7 +574,8 @@ function lastInn() {
   const gm = r.grovMal || {};
   for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'rp', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   const yt = r.ytelse || {};
-  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'robotAndel', 'aar', 'sin', 'minCa', 'minP', 'minMg', 'minNa']) $('y-' + f).value = yt[f] ?? '';
+  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'robotAndel', 'aar', 'sin', 'minCa', 'minP', 'minMg', 'minNa', 'alder', 'minKraft']) $('y-' + f).value = yt[f] ?? '';
+  visGruppeFelt();
   visÅrsavdrått();
   $('y-fordeling').value = yt.fordeling === 'grunn' ? 'grunn' : 'andel';
   visFordelingFelt();
@@ -739,7 +750,7 @@ function beregn() {
       ['Per dag totalt', fmt(totalBlanding * r.blandinger, 0) + ' kg'],
       ['Per dyr per dag', fmt(totalPerDyr, 1) + ' kg'],
     ];
-    $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.antallDyr, 0)} dyr` +
+    $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.antallDyr, 0)} ${gruppe(r) === 'melk' ? 'dyr' : GRUPPER[gruppe(r)].split(' ')[0].toLowerCase()}` +
       (r.blandinger > 1 ? `, ${fmt(r.blandinger, 0)} blandinger/dag` : '');
   } else {
     info = [
@@ -786,6 +797,14 @@ function enhetTekst(kg, ing, des = 1) {
 function visRobot() {
   const ut = $('robotInfo'); if (!ut) return;
   const r = data.resepter[aktiv], yt = r.ytelse || {};
+  $('robotTittel').textContent = gruppe(r) === 'melk' ? '🤖 Kraftfôr i roboten' : '🧺 Kraftfôr på fôrbrettet';
+  if (gruppe(r) !== 'melk') {
+    ut.innerHTML = sisteFôrbrett
+      ? `<p class="plan">Gi <b>${fmt(sisteFôrbrett.kg, 1)} kg ${esc(sisteFôrbrett.prøve.navn)}</b> per dyr per dag på fôrbrettet${tall(r.antallDyr) > 0 ? ` – ${fmt(sisteFôrbrett.kg * tall(r.antallDyr), 0)} kg for ${fmt(tall(r.antallDyr), 0)} dyr` : ''}.</p>
+         <p class="hint">Fra fôrplanen for ${esc(GRUPPER[gruppe(r)].toLowerCase())}. ${gruppe(r) === 'sin' ? 'Trapp opp de siste ca. 2 ukene før kalving.' : 'Juster etter tilvekst og hold.'}</p>`
+      : '<p class="hint">Fyll ut fôrplanen for gruppen (Fôrplan, steg 1–3), så vises kraftfôret på fôrbrettet her.</p>';
+    return;
+  }
   const k2 = data.prover.find(p => p.id === yt.k2 && p.type === 'kraft') || data.prover.find(p => p.type === 'kraft');
   if (!k2 || !(tall(k2.nel) > 0) || !(tall(k2.ts) > 0)) {
     ut.innerHTML = '<p class="hint">Velg kraftfôret som gis i roboten under Fôrplan (steg 1 og 2), så vises hvor mye roboten skal gi.</p>'; return;
@@ -1770,6 +1789,9 @@ const NORM_STANDARD = {
   fvKraft: 0.22,   // fyllverdi kraftfôr (NorFor)
   fvGrov: 0.50,    // fyllverdi grovfôr når prøven mangler den (vanlig 0,45–0,60)
   pbvMaks: 30,     // g PBV per kg TS – mer regnes som proteinoverskudd
+  sinNel: 61, sinTs: 11, sinRp: 120,   // sinku 650 kg (NorFor 2020, én gruppe): MJ NEL/dag, kg TS, min. råprotein g/kg TS
+  ungTsPst: 2.2,   // TS-opptak ungdyr, % av levendevekt
+  minKraftBl: 0.5, // kg kraftfôr i blandingen minst (sinkyr/ungdyr)
   // Mineraler, g per kg TS i rasjonen ved 10 → 40 kg EKM. Satt så de gir omtrent NorFor-normen per dag ved 30 kg EKM
   // (ca. 75 g Ca, 42 g P, 21 g Na ved ~21 kg TS) og ligger innenfor Tines intervaller (Ca 2,8–5,8, P 2,2–3,9, Mg 2,0, K 6,0 g/kg TS).
   caLav: 2.8, caHøy: 4.0, pLav: 1.8, pHøy: 2.2, mg: 2.0, na: 1.0, kal: 6.0,
@@ -1794,6 +1816,7 @@ function visKraftValg() {
 }
 document.querySelectorAll('[id^="y-"]').forEach(el => el.addEventListener('input', () => {
   const r = data.resepter[aktiv];
+  if (el.id === 'y-gruppe') { r.gruppe = el.value; lagre(); visGruppeFelt(); beregn(); return; }
   r.ytelse = { ...(r.ytelse || {}), [el.id.slice(2)]: el.value };
   if (el.id === 'y-fordeling') visFordelingFelt();
   if (el.id === 'y-aar' || el.id === 'y-sin') { brukÅrsavdrått(r); visÅrsavdrått(); }
@@ -1816,6 +1839,7 @@ function beregnKraft() {
     const mangler = ['ts', 'nel'].filter(f => !(tall(k[f]) > 0));
     if (mangler.length) { ut.innerHTML = `<p class="varsel">Fyll inn ${mangler.map(f => f === 'ts' ? 'TS %' : 'NEL20').join(' og ')} for ${esc(k.navn || 'kraftfôret')} (fra fôrdeklarasjonen).</p>`; return; }
   }
+  if (gruppe(r) !== 'melk') { beregnGruppe(r, k1, k2); return; }
   if (!(melk > 0)) { ut.innerHTML = '<p class="hint">Legg inn ønsket ytelse.</p>'; return; }
   const grunn = grunnFor(r, somKand(k1), somKand(k2), melk);
   sisteGrunn = grunn;
@@ -2259,6 +2283,18 @@ function nyResept() {
   data.resepter.push({ ...structuredClone(STANDARD), navn: 'Ny resept', ingredienser: [{ navn: '', kg: '', ts: '', enhet: 'kg', per: '' }] });
   aktiv = data.resepter.length - 1; lagre(); lastInn();
 }
+function nyGruppeResept(g) {
+  const kilde = data.resepter[aktiv];
+  // Ta med grovfôret fra resepten du står på (fôrmidler med grovfôrprøve), pluss ett kraftfôr og mineraler
+  const grov = (kilde.ingredienser || []).filter(i => { const p = prøveFor(i.navn); return p ? p.type !== 'kraft' : !erKraftIng(i) && !erMineralIng(i); });
+  const kraft = (kilde.ingredienser || []).find(erKraftIng);
+  const ny = { ...structuredClone(STANDARD), navn: g === 'sin' ? 'Sinkyr' : 'Ungdyr', gruppe: g, antallDyr: 10,
+    ingredienser: [...grov.map(i => ({ ...i })), ...(kraft ? [{ ...kraft, kg: '0.5' }] : []), { navn: 'Mineraler', kg: '0.1', ts: '95', enhet: 'kg', per: '' }],
+    ytelse: { k1: kilde.ytelse?.k1, k2: kilde.ytelse?.k2 } };
+  data.resepter.push(ny); aktiv = data.resepter.length - 1; lagre(); lastInn();
+  visFane('plan');
+  kortMelding('pdfMelding', `Ny resept «${ny.navn}» med grovfôret fra «${kilde.navn}». Fyll ut steg 2 og trykk «Bruk forslaget» i steg 3.`, 9000);
+}
 function slettResept() {
   const k = $('slettKnapp');
   if (!k.dataset.bekreft) {
@@ -2294,6 +2330,7 @@ const erMineralIng = i => /mineral|premiks/i.test(i.navn);
 function beregnMineraler() {
   const ut = $('minRes'); if (!ut) return;
   const r = data.resepter[aktiv], yt = r.ytelse || {};
+  if (gruppe(r) !== 'melk') { ut.innerHTML = ''; $('brukMineral').hidden = true; return; }
   const melk = tall(yt.melk), fett = tall(yt.fett) || 4.2, prot = tall(yt.prot) || 3.4;
   if (!(melk > 0)) { ut.innerHTML = '<p class="hint">Legg inn ønsket ytelse eller årsavdrått i steg 2.</p>'; return; }
   const felt = m => m.prøvefelt || m.k;
@@ -2370,12 +2407,121 @@ $('brukMineral').onclick = () => {
   if (i) { i.kg = String(sisteMineral.kg); lagre(); lastInn(); kortMelding('minMelding', `«${sisteMineral.navn}» er satt til ${fmt(sisteMineral.kg * 1000, 0)} g per ku.`, 6000); }
 };
 
+// ---------- Dyregrupper: melkekyr, sinkyr, ungdyr ----------
+// Sinkyr: NorFor (2020), store raser, én gruppe: ca. 61 MJ NEL/dag, opptak ca. 11 kg TS, råprotein minst 120 g/kg TS.
+// Ungdyr (kalver/kviger): eldre norsk tabell (Buskap 2017), MJ NEL per dag etter vekt ved anbefalt tilvekst (770–900 g/dag).
+const GRUPPER = { melk: 'Melkekyr', sin: 'Sinkyr', ung: 'Ungdyr (kalver og kviger)' };
+const gruppe = r => GRUPPER[r?.gruppe] ? r.gruppe : 'melk';
+const UNG_ENERGI = [[80, 14], [120, 20], [200, 30], [280, 40], [400, 50], [480, 58], [560, 70]];   // kg → MJ NEL/dag
+const interpoler = (tab, x) => {
+  if (x <= tab[0][0]) return tab[0][1] * x / tab[0][0];
+  for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) {
+    const [x0, y0] = tab[i - 1], [x1, y1] = tab[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  return tab[tab.length - 1][1];
+};
+const ungVektFraAlder = mnd => Math.round(40 + 0.78 * mnd * 30.4);   // NRF: fødsel ~40 kg, ~780 g tilvekst/dag
+function gruppeBehov(r) {
+  const yt = r.ytelse || {}, g = gruppe(r);
+  if (g === 'sin') {
+    const vekt = tall(yt.vekt) || 650;
+    return { mj: NORM.sinNel * (vekt / 650) ** 0.75, ts: tall(yt.opptak) > 0 ? tall(yt.opptak) : NORM.sinTs * (vekt / 650),
+      rpMin: NORM.sinRp, mjTett: 5.5, vekt, tekst: `sinku på ${fmt(vekt, 0)} kg` };
+  }
+  const vekt = tall(yt.vekt) > 0 ? tall(yt.vekt) : tall(yt.alder) > 0 ? ungVektFraAlder(tall(yt.alder)) : 250;
+  return { mj: interpoler(UNG_ENERGI, vekt), ts: tall(yt.opptak) > 0 ? tall(yt.opptak) : NORM.ungTsPst / 100 * vekt,
+    rpMin: null, mjTett: vekt < 300 ? 6.3 : 6.0, vekt, tekst: `ungdyr på ${fmt(vekt, 0)} kg${tall(yt.alder) > 0 ? ` (${fmt(tall(yt.alder), 0)} mnd)` : ''}` };
+}
+let sisteFôrbrett = null;
+// Forslag for sinkyr og ungdyr: grovfôr + litt kraftfôr i blandingen, resten av kraftfôret på fôrbrettet
+function beregnGruppe(r, k1, k2) {
+  const ut = $('helBlanding'); sisteHel = null; sisteFôrbrett = null; $('brukHel').disabled = true; $('brukHel').hidden = true;
+  $('kraftRes').innerHTML = '<p class="hint">Gjelder melkekyr.</p>';
+  const grov = data.prover.filter(p => p.type !== 'kraft' && tall(p.ts) > 0 && tall(p.nel) > 0);
+  if (!grov.length) { ut.innerHTML = '<p class="varsel">Legg inn grovfôrprøver med TS % og NEL20 i steg 1.</p>'; return; }
+  if (!k1 || !k2 || !(tall(k1.nel) > 0) || !(tall(k2.nel) > 0) || !(tall(k1.ts) > 0) || !(tall(k2.ts) > 0)) {
+    ut.innerHTML = '<p class="varsel">Legg inn kraftfôret (type «Kraftfôr» med TS % og NEL20) i steg 1, og velg det over.</p>'; return; }
+  const { andel, kildeAndel } = grovAndeler(r, grov);
+  const snitt = f => andel.reduce((s, a, i) => s + a * tall(grov[i][f]), 0);
+  const nelG = snitt('nel'), harRp = grov.every(p => tall(p.rp) > 0), rpG = harRp ? snitt('rp') : null;
+  const B = gruppeBehov(r), T = B.ts, a = robotAndel(r);
+  const nelK = (1 - a) * tall(k1.nel) + a * tall(k2.nel);                // snitt NEL for kraftfôret (TS-vektet)
+  let k = nelK > nelG ? (B.mj - T * nelG) / (nelK - nelG) : 0;          // kraftfôr (kg TS) som trengs for energien
+  if (!(k > 0)) k = 0;
+  // Aldri mer kraftfôr enn kraftfôrgrensen (når kraftfôret har lite mer energi enn grovfôret, kan regnestykket ellers løpe løpsk)
+  const kMaks = maksKraft(r) * T;
+  const kappet = k > kMaks; if (kappet) k = kMaks;
+  // Litt kraftfôr i blandingen til alle
+  const minKg = String(r.ytelse?.minKraft ?? '').trim() === '' ? NORM.minKraftBl : tall(r.ytelse.minKraft);
+  let k1Ts = k * (1 - a), k2Ts = k * a;
+  const minTs = minKg * tall(k1.ts) / 100;
+  if (k1Ts < minTs) { k1Ts = minTs; k2Ts = Math.max(0, k - minTs); }
+  const g = Math.max(0, T - k1Ts - k2Ts);
+  const tilført = g * nelG + k1Ts * tall(k1.nel) + k2Ts * tall(k2.nel);
+  const prosent = tilført / B.mj * 100;
+  const rp = rpG != null && [k1, k2].every(p => tall(p.rp) > 0) ? (g * rpG + k1Ts * tall(k1.rp) + k2Ts * tall(k2.rp)) / T : null;
+  const kraftAndel = (k1Ts + k2Ts) / T * 100;
+  const k1Kg = k1Ts / (tall(k1.ts) / 100), k2Kg = k2Ts / (tall(k2.ts) / 100);
+  const varsel = [];
+  if (prosent > 115) varsel.push(gruppe(r) === 'sin'
+    ? `Grovfôret gir ${fmt(prosent - 100, 0)} % mer energi enn sinkua trenger (${fmt(nelG, 2)} MJ per kg TS). Det kan gi for feite kyr og problemer ved kalving – bland inn halm eller grovfôr med lavere energi, og hold kraftfôret lavt.`
+    : `Rasjonen gir ${fmt(prosent - 100, 0)} % mer energi enn behovet – fare for for høy tilvekst og feite kviger. Vurder grovfôr med lavere energi.`);
+  if (prosent < 95) varsel.push(kappet
+    ? `Rasjonen dekker bare ${fmt(prosent, 0)} % av energibehovet selv med kraftfôr opp til grensen (${fmt(maksKraft(r) * 100, 0)} % av TS). Kraftfôret har lite mer energi enn grovfôret – velg et kraftfôr med høyere NEL20, eller grovfôr med mer energi.`
+    : 'Rasjonen dekker ikke energibehovet ved dette opptaket – øk kraftfôret eller bruk grovfôr med mer energi.');
+  else if (prosent < 100) varsel.push(`Rasjonen dekker ${fmt(prosent, 0)} % av energibehovet – nesten nok.`);
+  if (B.rpMin && rp != null && rp < B.rpMin) varsel.push(`Råprotein ${fmt(rp, 0)} g per kg TS – under anbefalt minimum på ${B.rpMin} g for sinkyr.`);
+  if (kraftAndel > maksKraft(r) * 100) varsel.push(`Kraftfôr ${fmt(kraftAndel, 0)} % av TS – over grensen på ${fmt(maksKraft(r) * 100, 0)} %.`);
+  const linjer = grov.map((p, i) => ({ p, ts: g * andel[i], kg: g * andel[i] / (tall(p.ts) / 100) }));
+  linjer.push({ p: k1, ts: k1Ts, kg: k1Kg, kraft: true });
+  const ferskSum = linjer.reduce((s, l) => s + l.kg, 0);
+  ut.innerHTML = `<h3>${esc(GRUPPER[gruppe(r)])} – per dyr per dag</h3>` +
+    `<p class="plan">🧺 <b>Kraftfôr på fôrbrettet: ${fmt(k2Kg, 1)} kg ${esc(k2.navn)}</b> per dyr per dag${k2Kg > 0.05 ? '' : ' (ikke nødvendig – grovfôret og kraftfôret i blandingen dekker behovet)'}.</p>` +
+    varsel.map(v => `<p class="varsel">${esc(v)}</p>`).join('') +
+    `<table><thead><tr><th>Fôrmiddel i blandingen</th><th class="tall">kg TS</th><th class="tall">kg</th><th class="tall">Nå kg</th></tr></thead><tbody>` +
+    linjer.map(l => { const i0 = r.ingredienser.find(i => lagerNøkkel(i.navn) === lagerNøkkel(l.p.ing || l.p.navn));
+      return `<tr><td>${esc(l.p.ing || l.p.navn)}${l.kraft ? ' <span class="lite" style="display:inline">kraftfôr</span>' : ''}</td><td class="tall">${fmt(l.ts, 1)}</td>
+        <td class="tall"><b>${fmt(l.kg, 1)}</b></td><td class="tall">${i0 ? fmt(tall(i0.kg), 1) : '–'}</td></tr>`; }).join('') +
+    `<tr class="sum"><td><b>Blandingen</b></td><td class="tall"><b>${fmt(g + k1Ts, 1)}</b></td><td class="tall"><b>${fmt(ferskSum, 1)}</b></td><td></td></tr></tbody></table>
+    <table><tbody>
+      <tr><td>Energibehov (${esc(B.tekst)})</td><td class="tall"><b>${fmt(B.mj, 0)} MJ NEL</b></td></tr>
+      <tr><td>Rasjonen gir</td><td class="tall"><b>${fmt(tilført, 0)} MJ</b><span class="lite">${fmt(prosent, 0)} % av behovet</span></td></tr>
+      <tr><td>TS-opptak</td><td class="tall"><b>${fmt(T, 1)} kg</b><span class="lite">${tall(r.ytelse?.opptak) > 0 ? 'lagt inn' : 'anslag'} · kraftfôr ${fmt(kraftAndel, 0)} %</span></td></tr>
+      <tr><td>Energitetthet</td><td class="tall"><b>${fmt(tilført / T, 2)} MJ/kg TS</b><span class="lite">anbefalt ca. ${fmt(B.mjTett, 1)}</span></td></tr>
+      ${rp != null ? `<tr><td>Råprotein</td><td class="tall"><b>${fmt(rp, 0)} g/kg TS</b>${B.rpMin ? `<span class="lite">minst ${B.rpMin}</span>` : ''}</td></tr>` : ''}
+    </tbody></table>
+    <p class="hint">Grovfôret er fordelt ${kildeAndel}. ${fmt(a * 100, 0)} % av kraftfôret på fôrbrettet, minst ${fmt(minKg, 1)} kg i blandingen.
+      ${gruppe(r) === 'sin' ? 'Norm: NorFor 2020 (ca. 61 MJ NEL og 11 kg TS for store raser, råprotein minst 120 g/kg TS). De siste ca. 2 ukene før kalving trappes kraftfôret gradvis opp (Tine: ca. 2,6–2,8 kg).'
+        : 'Norm: eldre norsk tabell etter vekt ved anbefalt tilvekst 770–900 g/dag (Tine). Vei dyra eller bruk målebånd jevnlig og juster.'}
+      Omtrentlig – sjekk med rådgiveren.</p>`;
+  sisteHel = linjer;
+  sisteFôrbrett = { kg: k2Kg, prøve: k2 };
+  sisteRobot = null;
+  $('brukHel').disabled = false; $('brukHel').hidden = false;
+}
+function visGruppeFelt() {
+  const r = data.resepter[aktiv], g = gruppe(r), melk = g === 'melk';
+  $('y-gruppe').value = g;
+  document.querySelectorAll('.kun-melk').forEach(el => el.hidden = !melk);
+  document.querySelectorAll('.kun-ung').forEach(el => el.hidden = g !== 'ung');
+  document.querySelectorAll('.kun-gruppe').forEach(el => el.hidden = melk);
+  if (!melk) { $('feltRobotAndel').hidden = false; $('feltGrunn').hidden = true; } else visFordelingFelt();
+  $('steg2Tittel').textContent = melk ? 'Kyrne' : g === 'sin' ? 'Sinkyrne' : 'Ungdyra';
+  $('y-robotAndel-etikett').textContent = melk ? 'Andel av kraftfôret i roboten (%)' : 'Andel av kraftfôret på fôrbrettet (%)';
+  $('y-k2-etikett').textContent = melk ? 'Kraftfôr i roboten' : 'Kraftfôr på fôrbrettet';
+  $('y-vekt').placeholder = g === 'sin' ? '650' : g === 'ung' ? (tall(r.ytelse?.alder) > 0 ? String(ungVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 250') : '600';
+  $('y-opptak').placeholder = melk ? $('y-opptak').placeholder : `anslag ${fmt(gruppeBehov(r).ts, 1)}`;
+  $('minAnnen').hidden = melk;
+}
+
 // ---------- Normer ----------
 const NORM_TEKST = {
   nelVedl: ['Energi vedlikehold (MJ NEL per kg^0,75)', 0.01], nelEkm: ['Energi per kg EKM (MJ NEL)', 0.01],
   aatVedl: ['AAT vedlikehold (g per kg^0,75)', 0.05], aatEkm: ['AAT per kg EKM (g)', 1],
   aatTol: ['Godta AAT ned til (andel av behov)', 0.01], fvKraft: ['Fyllverdi kraftfôr', 0.01],
   fvGrov: ['Fyllverdi grovfôr når prøven mangler den', 0.01], pbvMaks: ['Maks PBV (g per kg TS)', 1],
+  sinNel: ['Sinku: energi (MJ NEL/dag, 650 kg)', 1], sinTs: ['Sinku: TS-opptak (kg, 650 kg)', 0.5], sinRp: ['Sinku: råprotein minst (g/kg TS)', 5],
+  ungTsPst: ['Ungdyr: TS-opptak (% av vekt)', 0.1], minKraftBl: ['Kraftfôr i blandingen minst, sinkyr/ungdyr (kg)', 0.1],
   caLav: ['Ca lav ytelse (g/kg TS)', 0.1], caHøy: ['Ca høy ytelse (g/kg TS)', 0.1], pLav: ['P lav ytelse (g/kg TS)', 0.1],
   pHøy: ['P høy ytelse (g/kg TS)', 0.1], mg: ['Mg (g/kg TS)', 0.1], na: ['Na (g/kg TS)', 0.1], kal: ['K (g/kg TS)', 0.1],
 };
