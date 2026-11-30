@@ -322,7 +322,7 @@
 </main>
 
 <script>
-const VERSJON = '13 (30.11.2026)';
+const VERSJON = '14 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1067,9 +1067,14 @@ function løsFordeling(V, mål, skala, lo, hi) {
   };
   let x = proj(Array(n).fill(1 / n));
   if (!P) return x;
+  // Siden andelene summerer til 1, betyr bare forskjellene mellom prøvene noe. Trekk fra snittet, så
+  // problemet blir godt betinget (ellers går det tregt når prøvene ligner hverandre).
+  const snitt = mål.map((_, p) => V.reduce((s, v) => s + v[p], 0) / n);
+  V = V.map(v => v.map((x, p) => x - snitt[p]));
+  mål = mål.map((m, p) => m - snitt[p]);
   let L = 0; for (let p = 0; p < P; p++) for (let i = 0; i < n; i++) L += 2 * (V[i][p] / skala[p]) ** 2;
   const steg = 1 / (L || 1);
-  for (let it = 0; it < 5000; it++) {
+  for (let it = 0; it < 20000; it++) {
     const avvik = mål.map((m, p) => (x.reduce((s, xi, i) => s + xi * V[i][p], 0) - m) / skala[p] ** 2);
     const g = x.map((_, i) => avvik.reduce((s, a, p) => s + 2 * a * V[i][p], 0));
     x = proj(x.map((xi, i) => xi - steg * g[i]));
