@@ -140,6 +140,10 @@
         <div><label>Ta med</label><input type="checkbox" class="pf-med" ${p.med ? 'checked' : ''}></div>
         ${FELT.map(([f, l]) => `<div class="${f === 'navn' ? 'bred' : ''}"><label>${l}</label>
           <input data-f="${f}" ${f === 'navn' ? 'class="p-navn"' : 'type="number" step="any" inputmode="decimal"'} style="${p[f] == null || p[f] === '' ? 'border-color:var(--rød);background:#fff5f5' : ''}"></div>`).join('')}
+        <div class="bred"><label>Gjelder fôrmiddel i resepten</label><select class="pf-ing">
+          <option value="">(nytt fôrmiddel med prøvens navn)</option>
+          ${data.resepter[aktiv].ingredienser.filter(n => String(n.navn).trim()).map(n => `<option value="${esc(n.navn)}">${esc(n.navn)}</option>`).join('')}
+        </select></div>
         <div class="bred hint">${esc(p.fil)}${FELT.slice(1).some(([f]) => p[f] == null) ? ' – rød ramme: fant ikke verdien, fyll inn selv' : ''}</div>
       </div>`).join('')}
       <div class="knapper"><button id="pdfLeggTil">Legg til valgte prøver</button><button class="sek" id="pdfAvbryt">Avbryt</button></div>
@@ -155,6 +159,7 @@
         el.addEventListener('input', () => { p[el.dataset.f] = el.value; el.style.borderColor = ''; el.style.background = ''; });
       });
       div.querySelector('.pf-med').onchange = e => { p.med = e.target.checked; };
+      const sel = div.querySelector('.pf-ing'); sel.value = p.ing || ''; sel.onchange = () => { p.ing = sel.value; };
     });
     $('pdfAvbryt').onclick = () => { funnet = []; visForhånd(); };
     $('pdfKopier').onclick = () => navigator.clipboard.writeText(lestTekst).then(
@@ -162,13 +167,14 @@
     $('pdfLeggTil').onclick = () => {
       const valgt = funnet.filter(p => p.med);
       for (const p of valgt) {
-        const ny = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'grov', ing: '', navn: String(p.navn || '').trim() };
+        const ny = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'grov', ing: p.ing || '', navn: String(p.navn || '').trim() };
         for (const [f] of FELT.slice(1)) ny[f] = p[f] == null ? '' : String(p[f]);
         data.prover.push(ny);
       }
       funnet = []; visForhånd();
       lagre(); visProver(); visKraftValg(); beregnFordeling();
-      kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} prøve${valgt.length > 1 ? 'r' : ''}. Velg hvilket fôrmiddel hver prøve gjelder.` : 'Ingen prøver valgt.', 8000);
+      const ukoblet = valgt.filter(p => !p.ing).length;
+      kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} prøve${valgt.length > 1 ? 'r' : ''}.` + (ukoblet ? ' Koble prøvene til grovfôret i resepten (over), så tas de med i fôrplanen.' : '') : 'Ingen prøver valgt.', 8000);
     };
   }
 
@@ -188,6 +194,12 @@
       } catch (e) {
         feil.push(`${fil.name}: ${e.message || e}`);
       }
+    }
+    // Foreslå hvilket fôrmiddel hver prøve gjelder (hvert fôrmiddel brukes bare én gang)
+    let kandidater = grovUtenPrøve().map(i => i.navn);
+    for (const p of funnet) {
+      p.ing = gjettFôrmiddel(p.navn, kandidater, funnet.length);
+      if (p.ing) kandidater = kandidater.filter(k => k !== p.ing);
     }
     $('pdfMelding').innerHTML = feil.map(f => `<span class="varsel">${esc(f)}</span>`).join('<br>');
     visForhånd();

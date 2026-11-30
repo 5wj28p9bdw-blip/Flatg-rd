@@ -234,6 +234,7 @@
 <section class="ikke-utskrift steg" id="grovfor" data-fane="plan">
   <h2><span class="nr">1</span> Fôrprøver</h2>
   <p class="hint" style="margin-top:0">Hent grovfôranalysene fra PDF og legg til kraftfôret du bruker. Velg hvilket fôrmiddel i resepten hver prøve gjelder.</p>
+    <div id="grovOversikt"></div>
     <div id="proveListe"></div>
     <div class="knapper">
       <button class="sek" id="nyProve">＋ Legg til prøve</button>
@@ -350,7 +351,7 @@
 </main>
 
 <script>
-const VERSJON = '18 (30.11.2026)';
+const VERSJON = '19 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1115,6 +1116,58 @@ function oppdaterProveValg() {
     const html = `<option value="">(nytt fôrmiddel med prøvens navn)</option>` + valg.map(n => `<option value="${esc(n)}">${esc(n)}${navn.includes(n) ? '' : ' (ikke i resepten)'}</option>`).join('');
     if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
     if (document.activeElement !== sel) sel.value = p.ing ?? '';
+  });
+  visGrovOversikt();
+}
+
+// Prøven som gjelder et fôrmiddel i resepten (koblet med «Fôrmiddel i resepten», eller samme navn)
+const prøveFor = navn => data.prover.find(p => lagerNøkkel(p.ing || p.navn) === lagerNøkkel(navn));
+const IKKE_GROV = /kraft|mineral|formel|drøv|alka|salt|vann|premiks|tilskudd/i;
+// Fôrmidler i resepten som ser ut som grovfôr og ikke har prøve
+function grovUtenPrøve() {
+  return data.resepter[aktiv].ingredienser.filter(i => String(i.navn).trim() && tall(i.kg) > 0 && !prøveFor(i.navn)
+    && !IKKE_GROV.test(i.navn) && !(tall(i.kg) * tall(i.ts) / 100 > 0 && tall(i.kg) * tall(i.ts) / 100 < 0.5));
+}
+// Gjett hvilket fôrmiddel en prøve gjelder: samme slåttnummer, felles ord, eller eneste kandidat
+function gjettFôrmiddel(prøvenavn, kandidater, antallPrøver = 1) {
+  const nr = t => (String(t).match(/(\d)\s*\.?\s*(?:sl|slått|slatt|slaatt)/i) || [])[1];
+  const n = nr(prøvenavn);
+  if (n) { const m = kandidater.filter(k => nr(k) === n); if (m.length === 1) return m[0]; }
+  const ord = t => new Set(String(t).toLowerCase().split(/[^a-zæøå0-9]+/).filter(w => w.length > 2 && !/^(20\d\d|sl)$/.test(w)));
+  const po = ord(prøvenavn);
+  const felles = kandidater.filter(k => [...ord(k)].some(w => po.has(w)));
+  if (felles.length === 1) return felles[0];
+  if (kandidater.length === 1 && antallPrøver === 1) return kandidater[0];
+  return '';
+}
+
+let grovOversiktSig = '';
+function visGrovOversikt() {
+  const r = data.resepter[aktiv];
+  const rader = r.ingredienser.filter(i => String(i.navn).trim() && tall(i.kg) > 0).map(i => ({ i, p: prøveFor(i.navn) }))
+    .filter(({ i, p }) => p ? p.type !== 'kraft' : !IKKE_GROV.test(i.navn) && !(tall(i.kg) * tall(i.ts) / 100 > 0 && tall(i.kg) * tall(i.ts) / 100 < 0.5));
+  const ledige = data.prover.filter(p => p.type !== 'kraft' && !r.ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(p.ing || p.navn)));
+  const sig = JSON.stringify([rader.map(({ i, p }) => [i.navn, i.kg, i.ts, p?.id, p?.navn]), ledige.map(p => [p.id, p.navn])]);
+  if (sig === grovOversiktSig) return;
+  grovOversiktSig = sig;
+  const ut = $('grovOversikt');
+  if (!rader.length) { ut.innerHTML = ''; return; }
+  const mangler = rader.filter(x => !x.p).length;
+  ut.innerHTML = `<div class="malboks" style="margin-bottom:12px">
+    <h3>Grovfôr i resepten «${esc(r.navn || 'resept')}»</h3>
+    <table><tbody>${rader.map(({ i, p }) => `<tr>
+      <td><b>${esc(i.navn)}</b><span class="lite">${esc(fmt(tall(i.kg), 1))} kg/dyr${tall(i.ts) > 0 ? ` · ${esc(fmt(tall(i.ts), 1))} % TS` : ''}</span></td>
+      <td>${p ? `<span style="color:var(--grønn)">✓ Prøve: ${esc(p.navn || '(uten navn)')}</span>`
+        : `<span class="varsel">Mangler prøve</span>${ledige.length ? `<select class="kobl" data-ing="${esc(i.navn)}" aria-label="Koble ${esc(i.navn)} til prøve" style="margin-top:4px">
+            <option value="">Koble til prøve …</option>${ledige.map(l => `<option value="${esc(l.id)}">${esc(l.navn || '(uten navn)')}</option>`).join('')}</select>` : ''}`}</td></tr>`).join('')}
+    </tbody></table>
+    ${mangler ? `<p class="hint">Grovfôr uten prøve blir ikke med i fôrplanen. ${ledige.length ? 'Koble det til en prøve over,' : 'Hent prøven fra PDF eller legg den til under,'} så tas det med.</p>` : '<p class="hint">Alt grovfôret har prøve og er med i fôrplanen.</p>'}
+  </div>`;
+  ut.querySelectorAll('select.kobl').forEach(sel => sel.onchange = () => {
+    const p = data.prover.find(x => x.id === sel.value);
+    if (!p) return;
+    p.ing = sel.dataset.ing;
+    lagre(); visProver(); beregnFordeling();
   });
 }
 $('nyProve').onclick = () => {
