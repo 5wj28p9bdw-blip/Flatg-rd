@@ -148,7 +148,7 @@
       ${funnet.map((p, i) => `<div class="prove" data-i="${i}">
         <div><label>Ta med</label><input type="checkbox" class="pf-med" ${p.med ? 'checked' : ''}></div>
         ${FELT.map(([f, l]) => `<div class="${f === 'navn' ? 'bred' : ''}"><label>${l}</label>
-          <input data-f="${f}" ${f === 'navn' ? 'class="p-navn"' : 'type="number" step="any" inputmode="decimal"'} style="${p[f] == null || p[f] === '' ? 'border-color:var(--rød);background:#fff5f5' : ''}"></div>`).join('')}
+          <input data-f="${f}" ${f === 'navn' ? 'class="p-navn"' : 'type="text" step="any" inputmode="decimal"'} style="${p[f] == null || p[f] === '' ? 'border-color:var(--rød);background:#fff5f5' : ''}"></div>`).join('')}
         <div class="bred"><label>Hva skal gjøres</label><select class="pf-oppd">
           <option value="">Legg til som ny prøve</option>
           ${data.prover.filter(x => x.type !== 'kraft').map(x => `<option value="${esc(x.id)}">Oppdater «${esc(x.navn || '(uten navn)')}»${x.ing ? ` (${esc(x.ing)})` : ''}</option>`).join('')}

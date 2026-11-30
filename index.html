@@ -51,7 +51,7 @@
   .ing .per.skjult { visibility:hidden; }
   .ing { padding:6px 0; border-bottom:1px solid #eee; }
   .ing input { padding:6px; }
-  .ing input[type=number] { text-align:right; }
+  .ing input.kg, .ing input.ts, .ing input.per { text-align:right; }
   .ing .flytt { display:flex; }
   .ing .felt > span { display:none; }
   @media (max-width:600px) {
@@ -169,19 +169,19 @@
     </div>
     <div id="feltKg" hidden>
       <label for="blanderKg">Total kg i blanderen</label>
-      <input id="blanderKg" type="number" min="0" step="10" inputmode="decimal" value="2000">
+      <input id="blanderKg" type="text" min="0" step="10" inputmode="decimal" value="2000">
     </div>
     <div>
       <label for="antallDyr" id="antallDyrEtikett">Antall dyr</label>
-      <input id="antallDyr" type="number" min="0" step="1" inputmode="numeric" value="30">
+      <input id="antallDyr" type="text" min="0" step="1" inputmode="numeric" value="30">
     </div>
     <div id="feltBlandinger">
       <label for="blandinger">Blandinger per dag</label>
-      <input id="blandinger" type="number" min="1" step="1" inputmode="numeric" value="1">
+      <input id="blandinger" type="text" min="1" step="1" inputmode="numeric" value="1">
     </div>
     <div>
       <label for="svinn">Ekstra / svinn %</label>
-      <input id="svinn" type="number" min="0" step="1" inputmode="decimal" value="3">
+      <input id="svinn" type="text" min="0" step="1" inputmode="decimal" value="3">
     </div>
   </div>
   <label class="valg"><input type="checkbox" id="vannPa"> Kompenser tørrstoff med vann</label>
@@ -195,11 +195,11 @@
     </div>
     <div id="feltMalTs">
       <label for="malTs">Ønsket TS % i blandingen</label>
-      <input id="malTs" type="number" min="10" max="90" step="0.5" inputmode="decimal" value="42">
+      <input id="malTs" type="text" min="10" max="90" step="0.5" inputmode="decimal" value="42">
     </div>
     <div id="feltVannKg" hidden>
       <label for="vannKg">Vann (kg per dyr per dag)</label>
-      <input id="vannKg" type="number" min="0" step="0.5" inputmode="decimal">
+      <input id="vannKg" type="text" min="0" step="0.5" inputmode="decimal">
     </div>
     <div>
       <label for="vannPlass">Vann i blanderen</label>
@@ -288,22 +288,22 @@
   <p class="hint kun-melk" style="margin-top:0">Kraftfôret fordeles mellom blandingen og roboten – vanligst er ca. 70 % i roboten. Blandingen dekker da en grunnrasjon, og roboten gir resten etter ytelse.</p>
   <p class="hint kun-gruppe" style="margin-top:0" hidden>Alle får litt kraftfôr i blandingen – resten av kraftfôret gis på fôrbrettet.</p>
     <div class="rad">
-      <div class="kun-ung" hidden><label for="y-alder">Alder (måneder)</label><input id="y-alder" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="f.eks. 8"></div>
-      <div class="kun-gruppe" hidden><label for="y-minKraft">Kraftfôr i blandingen, minst (kg/dyr)</label><input id="y-minKraft" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0,5"></div>
-      <div class="kun-melk"><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="number" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
-      <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="number" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
-      <div class="kun-melk"><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
+      <div class="kun-ung" hidden><label for="y-alder">Alder (måneder)</label><input id="y-alder" type="text" min="0" max="30" step="1" inputmode="numeric" placeholder="f.eks. 8"></div>
+      <div class="kun-gruppe" hidden><label for="y-minKraft">Kraftfôr i blandingen, minst (kg/dyr)</label><input id="y-minKraft" type="text" min="0" step="0.1" inputmode="decimal" placeholder="0,5"></div>
+      <div class="kun-melk"><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="text" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
+      <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="text" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
+      <div class="kun-melk"><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
       <div class="kun-melk"><label for="y-fordeling">Fordel kraftfôret</label><select id="y-fordeling">
         <option value="andel">Etter andel i roboten</option><option value="grunn">Etter kg melk blandingen dekker</option></select></div>
-      <div id="feltRobotAndel"><label for="y-robotAndel" id="y-robotAndel-etikett">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="number" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
-      <div id="feltGrunn" hidden><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
-      <div class="kun-melk"><label for="y-fett">Fett %</label><input id="y-fett" type="number" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
-      <div class="kun-melk"><label for="y-prot">Protein %</label><input id="y-prot" type="number" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
-      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="number" min="0" step="10" inputmode="decimal" placeholder="600"></div>
+      <div id="feltRobotAndel"><label for="y-robotAndel" id="y-robotAndel-etikett">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="text" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
+      <div id="feltGrunn" hidden><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div class="kun-melk"><label for="y-fett">Fett %</label><input id="y-fett" type="text" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
+      <div class="kun-melk"><label for="y-prot">Protein %</label><input id="y-prot" type="text" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
+      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="text" min="0" step="10" inputmode="decimal" placeholder="600"></div>
       <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
       <div><label for="y-k2" id="y-k2-etikett">Kraftfôr i roboten</label><select id="y-k2"></select></div>
-      <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
-      <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="number" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
+      <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="text" min="0" step="0.5" inputmode="decimal"></div>
+      <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="text" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
     </div>
   <div class="knapper kun-melk"><button class="sek" id="finnPar">🔎 Finn kraftfôr til blanding og robot</button></div>
   <label class="valg kun-melk"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
@@ -313,12 +313,12 @@
     <p class="hint">Styr fordelingen mellom grovfôrprøvene etter energi, protein eller fiber. Tomme felt brukes ikke.
       Min/maks % per prøve settes på prøvene i steg 1.</p>
     <div class="rad">
-      <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
-      <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="number" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
-      <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
-      <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
-      <div><label for="gm-rp">Råprotein (g/kg TS)</label><input id="gm-rp" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 160"></div>
-      <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
+      <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="text" min="0" step="0.1" inputmode="decimal"></div>
+      <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="text" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
+      <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
+      <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="text" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div><label for="gm-rp">Råprotein (g/kg TS)</label><input id="gm-rp" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 160"></div>
+      <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="text" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
     </div>
   </details>
   <datalist id="fkProdukter"></datalist>
@@ -351,10 +351,10 @@
   <p class="hint" style="margin-top:0">Behovet for kalsium, fosfor, magnesium, natrium og kalium sammenlignet med det grovfôr, kraftfôr og mineralblanding gir.
     Legg inn innholdet i mineralblandingen du bruker (fra sekken), så regner appen ut hvor mye som trengs.</p>
   <div class="rad">
-    <div><label for="y-minCa">Mineralblanding: Ca %</label><input id="y-minCa" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 18"></div>
-    <div><label for="y-minP">P %</label><input id="y-minP" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
-    <div><label for="y-minMg">Mg %</label><input id="y-minMg" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
-    <div><label for="y-minNa">Na %</label><input id="y-minNa" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 8"></div>
+    <div><label for="y-minCa">Mineralblanding: Ca %</label><input id="y-minCa" type="text" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 18"></div>
+    <div><label for="y-minP">P %</label><input id="y-minP" type="text" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
+    <div><label for="y-minMg">Mg %</label><input id="y-minMg" type="text" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
+    <div><label for="y-minNa">Na %</label><input id="y-minNa" type="text" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 8"></div>
   </div>
   <div id="minRes"></div>
   <div class="knapper"><button id="brukMineral" hidden>Bruk i resepten</button></div>
@@ -384,6 +384,7 @@
     <tbody></tbody>
   </table>
   <p class="hint" id="lagerMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <div id="lagerTillegg"></div>
 </section>
 
 <section class="ikke-utskrift" data-fane="logg">
@@ -441,7 +442,7 @@
 </main>
 
 <script>
-const VERSJON = '38 (30.11.2026)';
+const VERSJON = '39 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -609,10 +610,10 @@ function leggTilRad(ing = { navn: '', kg: '', ts: '', enhet: 'kg', per: '' }, fo
       <button class="ikon ned" title="Flytt ned" aria-label="Flytt ned">▼</button>
     </div>
     <label class="felt navn-felt"><span>Fôrmiddel</span><input class="navn" placeholder="Navn" aria-label="Fôrmiddel"></label>
-    <label class="felt kg-felt"><span>kg/dyr/dag</span><input class="kg" type="number" step="0.1" min="0" inputmode="decimal" aria-label="kg per dyr per dag"></label>
-    <label class="felt ts-felt"><span>TS %</span><input class="ts" type="number" step="1" min="0" max="100" inputmode="decimal" aria-label="Tørrstoff prosent"></label>
+    <label class="felt kg-felt"><span>kg/dyr/dag</span><input class="kg" type="text" step="0.1" min="0" inputmode="decimal" aria-label="kg per dyr per dag"></label>
+    <label class="felt ts-felt"><span>TS %</span><input class="ts" type="text" step="1" min="0" max="100" inputmode="decimal" aria-label="Tørrstoff prosent"></label>
     <label class="felt enhet-felt"><span>Type</span><select class="enhet" aria-label="Type">${Object.entries(ENHETER).map(([k, v]) => `<option value="${k}">${v.navn}</option>`).join('')}</select></label>
-    <label class="felt per-felt"><span class="per-tekst">kg per enhet</span><input class="per" type="number" step="10" min="0" inputmode="decimal" aria-label="kg per enhet"></label>
+    <label class="felt per-felt"><span class="per-tekst">kg per enhet</span><input class="per" type="text" step="10" min="0" inputmode="decimal" aria-label="kg per enhet"></label>
     <button class="ikon slett" title="Fjern" aria-label="Fjern fôrmiddel">✕</button>`;
   rad.querySelector('.navn').value = ing.navn ?? '';
   rad.querySelector('.kg').value = ing.kg ?? '';
@@ -747,7 +748,7 @@ function beregn() {
     $('varsel').textContent = 'Legg inn minst ett fôrmiddel med kg per dyr.';
     $('registrerKnapp').disabled = true;
     sisteBeregning = null;
-    visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); lagre();
+    visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visLager(r); visKostnad(); visRobot(); visKraftVarsel(); lagre();
     return;
   }
   const { vann, vannTekst, tsFør, tsEtter, totalPerDyr, faktor, harTs, tsPerDyr, linjer, sum } = R;
@@ -789,7 +790,7 @@ function beregn() {
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
   $('registrerKnapp').disabled = false;
   sisteBeregning = { resept: r.navn || 'Uten navn', total: sum, linjer };
-  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); beregnMineraler(); lagre();
+  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visLager(r); visKostnad(); visRobot(); visKraftVarsel(); beregnMineraler(); lagre();
 }
 
 function enhetTekst(kg, ing, des = 1) {
@@ -883,7 +884,7 @@ function visKostnad() {
     tb.innerHTML = ings.map(i => {
       const k = lagerNøkkel(i.navn);
       return `<tr data-k="${esc(k)}"><td>${esc(i.navn || '(uten navn)')}</td>
-        <td><div class="prisfelt"><input type="number" min="0" step="0.01" inputmode="decimal" aria-label="Pris ${esc(i.navn)}">
+        <td><div class="prisfelt"><input type="text" min="0" step="0.01" inputmode="decimal" aria-label="Pris ${esc(i.navn)}">
           <select aria-label="Prisenhet ${esc(i.navn)}">${prisEnheter(i).map(e => `<option value="${e}">${PRISENHET[e]}</option>`).join('')}</select></div></td>
         <td class="tall k-dyr"></td><td class="tall k-bl"></td></tr>`;
     }).join('');
@@ -978,39 +979,113 @@ function endreLager(k, kg, ing = finnIng(k)) {
 }
 
 let lagerSignatur = '';
+// Alle varer i lageret for resepten: fôrmidlene i blandingen, kraftfôret i roboten/på fôrbrettet (fra fôrplanen)
+// og egne varer (mineraler, salt o.l. som ikke er i blandingen). bruk = kg per dag for hele gruppen.
+function lagerLinjer(r) {
+  const antDyr = tall(r.antallDyr), perDag = (1 + tall(r.svinn) / 100) * antDyr;
+  const map = new Map();
+  for (const i of r.ingredienser) {
+    if (!String(i.navn).trim()) continue;
+    const k = lagerNøkkel(i.navn);
+    if (map.has(k)) map.get(k).bruk += tall(i.kg) * perDag;
+    else map.set(k, { k, navn: i.navn, ing: i, bruk: tall(i.kg) * perDag, kilde: 'blanding' });
+  }
+  const rk = r.robotKraft;
+  if (rk?.navn && tall(rk.kgPerDyr) > 0) {
+    const k = lagerNøkkel(rk.navn), b = tall(rk.kgPerDyr) * antDyr, hvor = gruppe(r) === 'melk' ? 'robot' : 'fôrbrett';
+    if (map.has(k)) { map.get(k).bruk += b; map.get(k).ogsa = hvor; }
+    else map.set(k, { k, navn: rk.navn, ing: finnIng(k) || { navn: rk.navn, kg: 0, enhet: 'kg' }, bruk: b, kilde: hvor });
+  }
+  for (const [k, o] of Object.entries(data.lager || {})) if (o && typeof o === 'object' && o.ekstra && !map.has(k))
+    map.set(k, { k, navn: o.navn || k, ing: { navn: o.navn || k, enhet: 'kg' }, bruk: tall(o.bruk), kilde: 'ekstra' });
+  return [...map.values()];
+}
+// Egne varer trekkes ned med forbruket per dag for hver dag som har gått
+function trekkEkstraVarer() {
+  let endret = false; const idag = iDag();
+  for (const [k, o] of Object.entries(data.lager || {})) {
+    if (!o || typeof o !== 'object' || !o.ekstra) continue;
+    if (!o.sist) { o.sist = idag; endret = true; continue; }
+    const dager = Math.round((new Date(idag + 'T12:00') - new Date(o.sist + 'T12:00')) / 864e5);
+    if (dager > 0) { if (o.v != null && tall(o.bruk) > 0) o.v = Math.max(0, Math.round((tall(o.v) - tall(o.bruk) * dager) * 10) / 10); o.sist = idag; endret = true; }
+  }
+  if (endret) { lagre(); oppdaterLagerTall(data.resepter[aktiv]); }
+}
+const settRobotKraft = (r, navn, kg) => {
+  const ny = { navn, kgPerDyr: Math.round(kg * 10) / 10 };
+  if (!r.robotKraft || r.robotKraft.navn !== ny.navn || r.robotKraft.kgPerDyr !== ny.kgPerDyr) r.robotKraft = ny;
+};
 function visLager(r) {
-  const navnListe = [];
-  const ings = r.ingredienser.filter(i => String(i.navn).trim() && !navnListe.includes(lagerNøkkel(i.navn)) && navnListe.push(lagerNøkkel(i.navn)));
+  const linjer = lagerLinjer(r);
   const tb = $('lagerTabell').querySelector('tbody');
-  if (!ings.length) { tb.innerHTML = '<tr><td colspan="4" class="hint">Gi fôrmidlene navn for å føre lager.</td></tr>'; lagerSignatur = ''; return; }
-  const sig = ings.map(i => lagerNøkkel(i.navn) + '|' + enhetAv(i).e).join(';');
+  if (!linjer.length) { tb.innerHTML = '<tr><td colspan="4" class="hint">Gi fôrmidlene navn for å føre lager.</td></tr>'; lagerSignatur = ''; visLagerTillegg(r); return; }
+  const sig = linjer.map(l => l.k + '|' + enhetAv(l.ing).e + '|' + l.kilde).join(';');
   if (sig !== lagerSignatur) {
     lagerSignatur = sig;
-    tb.innerHTML = ings.map(i => {
-      const k = lagerNøkkel(i.navn), e = enhetAv(i).e, E = ENHETER[e];
+    tb.innerHTML = linjer.map(l => {
+      const k = l.k, e = enhetAv(l.ing).e, E = ENHETER[e];
+      const merke = l.kilde === 'robot' ? ' <span class="auto-merke">robot</span>' : l.kilde === 'fôrbrett' ? ' <span class="auto-merke">fôrbrett</span>'
+        : l.ogsa ? ` <span class="auto-merke">blanding + ${l.ogsa}</span>` : l.kilde === 'ekstra' ? ' <span class="auto-merke">egen vare</span>' : '';
       return `<tr data-k="${esc(k)}">
-        <td>${esc(i.navn)}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button> <button class="sek liten" data-blokk>🧱 Blokkuttak / kontroll</button>` : ''}</td>
-        <td class="tall"><input type="number" min="0" step="${E.steg}" inputmode="decimal" aria-label="På lager ${esc(i.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
+        <td>${esc(l.navn)}${merke}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button> <button class="sek liten" data-blokk>🧱 Blokkuttak / kontroll</button>` : ''}
+          ${l.kilde === 'ekstra' ? `<span class="lite">forbruk <input class="ekstraBruk" type="text" inputmode="decimal" aria-label="Forbruk per dag ${esc(l.navn)}" style="width:60px;display:inline-block;padding:4px"> kg/dag
+            <button class="ikon slett" data-slettvare title="Fjern varen">✕</button></span>` : ''}</td>
+        <td class="tall"><input class="lagerInp" type="text" inputmode="decimal" aria-label="På lager ${esc(l.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
         <td class="tall bruk"></td>
         <td class="tall rekker"></td></tr>` + (e === 'silo' ? malRad(k) + blokkRad(k) : '');
     }).join('');
-    tb.querySelectorAll('tr[data-k] > td > input').forEach(inp => inp.addEventListener('input', () => {
-      const k = inp.closest('tr').dataset.k;
-      const ing = data.resepter[aktiv].ingredienser.find(i => lagerNøkkel(i.navn) === k);
-      if (inp.value === '') { const { v, e, ...resten } = lagerObj(k); if (Object.keys(resten).length) data.lager[k] = resten; else delete data.lager[k]; } else data.lager[k] = { ...lagerObj(k), v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
+    const ingFor = k => lagerLinjer(data.resepter[aktiv]).find(l => l.k === k)?.ing;
+    tb.querySelectorAll('input.lagerInp').forEach(inp => inp.addEventListener('input', () => {
+      const k = inp.closest('tr').dataset.k, ing = ingFor(k);
+      if (inp.value.trim() === '') { const { v, e, ...resten } = lagerObj(k); if (Object.keys(resten).length) data.lager[k] = resten; else delete data.lager[k]; }
+      else data.lager[k] = { ...lagerObj(k), v: Math.max(0, tall(inp.value)), e: enhetAv(ing).e };
       oppdaterLagerTall(data.resepter[aktiv]);
       lagre();
     }));
+    tb.querySelectorAll('input.ekstraBruk').forEach(inp => inp.addEventListener('input', () => {
+      const k = inp.closest('tr').dataset.k;
+      data.lager[k] = { ...lagerObj(k), bruk: inp.value };
+      oppdaterLagerTall(data.resepter[aktiv]); lagre();
+    }));
+    tb.querySelectorAll('[data-slettvare]').forEach(b => b.onclick = () => {
+      if (!b.dataset.bekreft) { b.dataset.bekreft = '1'; b.textContent = 'Fjern?'; setTimeout(() => { delete b.dataset.bekreft; b.textContent = '✕'; }, 3000); return; }
+      delete data.lager[b.closest('tr').dataset.k]; lagre(); visLager(data.resepter[aktiv]);
+    });
     tb.querySelectorAll('[data-mal]').forEach(b => b.onclick = () => åpneMal(b.closest('tr').dataset.k));
     tb.querySelectorAll('[data-blokk]').forEach(b => b.onclick = () => åpneBlokk(b.closest('tr').dataset.k));
   }
   oppdaterLagerTall(r);
+  visLagerTillegg(r);
+}
+// Legg til egen vare (mineraler, salt, slikkestein …) – foreslår Mineraler hvis den ikke er i blandingen
+function visLagerTillegg(r) {
+  const ut = $('lagerTillegg'); if (!ut) return;
+  const harMineral = lagerLinjer(r).some(l => erMineralIng({ navn: l.navn }));
+  const sig = String(harMineral);
+  if (ut.dataset.sig === sig) return;
+  ut.dataset.sig = sig;
+  ut.innerHTML = `<div class="malboks" style="margin-top:12px"><h3>Legg til egen vare</h3>
+    <p class="hint" style="margin-top:0">For varer som ikke er i blandingen, f.eks. mineraler på fôrbrettet, salt eller slikkestein. Forbruket trekkes fra lageret hver dag.</p>
+    <div class="rad">
+      <div><label for="vareNavn">Vare</label><input id="vareNavn" placeholder="f.eks. Mineraler" value="${harMineral ? '' : 'Mineraler'}"></div>
+      <div><label for="vareBruk">Forbruk (kg per dag, alle dyr)</label><input id="vareBruk" type="text" inputmode="decimal" placeholder="f.eks. 6"></div>
+      <div><label for="vareLager">På lager (kg)</label><input id="vareLager" type="text" inputmode="decimal" placeholder="f.eks. 500"></div>
+    </div>
+    <div class="knapper"><button class="sek" id="vareLeggTil">＋ Legg til i lageret</button></div></div>`;
+  $('vareLeggTil').onclick = () => {
+    const navn = $('vareNavn').value.trim(); if (!navn) { $('vareNavn').focus(); return; }
+    const k = lagerNøkkel(navn);
+    data.lager[k] = { ...lagerObj(k), ekstra: true, navn, bruk: $('vareBruk').value, e: 'kg', sist: iDag(),
+      ...(String($('vareLager').value).trim() ? { v: tall($('vareLager').value) } : {}) };
+    lagre(); ut.dataset.sig = ''; visLager(data.resepter[aktiv]);
+    kortMelding('lagerMelding', `«${navn}» er lagt til i lageret.`, 5000);
+  };
 }
 
 // ---------- Blokkuttak og kontrollmåling ----------
 const blokkVolum = b => b ? tall(b.l) * tall(b.b) * tall(b.h) : 0;
 function blokkRad(k) {
-  const inp = (kl, lbl, steg = 0.05) => `<div><label>${lbl}</label><input class="${kl}" type="number" min="0" step="${steg}" inputmode="decimal"></div>`;
+  const inp = (kl, lbl, steg = 0.05) => `<div><label>${lbl}</label><input class="${kl}" type="text" min="0" step="${steg}" inputmode="decimal"></div>`;
   return `<tr class="malrad blokkrad" data-for="${esc(k)}" hidden><td colspan="4"><div class="malboks">
     <h3>Blokkstørrelse</h3>
     <div class="rad" style="grid-template-columns:repeat(3,minmax(0,1fr))">${inp('b-l', 'Lengde (m)')}${inp('b-b', 'Bredde (m)')}${inp('b-h', 'Høyde (m)')}</div>
@@ -1120,7 +1195,7 @@ function åpneBlokk(k) {
 // ---------- Silo fra mål ----------
 const MÅL_FELT = { l: 'Lengde igjen (m)', b: 'Bredde (m)', d: 'Diameter (m)', h: 'Høyde, snitt (m)' };
 function malRad(k) {
-  const felt = f => `<div class="mf-${f}"><label>${MÅL_FELT[f]}</label><input class="m-${f}" type="number" min="0" step="0.1" inputmode="decimal"></div>`;
+  const felt = f => `<div class="mf-${f}"><label>${MÅL_FELT[f]}</label><input class="m-${f}" type="text" min="0" step="0.1" inputmode="decimal"></div>`;
   return `<tr class="malrad" data-for="${esc(k)}" hidden><td colspan="4"><div class="malboks">
     <div class="rad">
       <div><label>Silotype</label><select class="m-form"><option value="plan">Plansilo / stakk</option><option value="taarn">Tårnsilo (rund)</option></select></div>
@@ -1194,16 +1269,17 @@ function visLagerInfo() {
 }
 function oppdaterLagerTall(r) {
   visLagerInfo();
-  const perDag = (1 + tall(r.svinn) / 100) * tall(r.antallDyr);
+  const linjer = new Map(lagerLinjer(r).map(l => [l.k, l]));
   $('lagerTabell').querySelectorAll('tbody tr[data-k]').forEach(tr => {
-    const k = tr.dataset.k;
-    const ing = r.ingredienser.find(i => lagerNøkkel(i.navn) === k);
-    if (!ing) return;
-    const E = ENHETER[enhetAv(ing).e];
-    const bruk = tall(ing.kg) * perDag;
+    const k = tr.dataset.k, l = linjer.get(k);
+    if (!l) return;
+    const ing = l.ing, E = ENHETER[enhetAv(ing).e];
+    const bruk = l.bruk;
+    const eb = tr.querySelector('input.ekstraBruk');
+    if (eb && document.activeElement !== eb) eb.value = lagerObj(k).bruk ?? '';
     const iEnh = lagerIEnhet(k, ing), påLager = lagerKg(k, ing);
-    const inp = tr.querySelector('input');
-    if (document.activeElement !== inp) inp.value = iEnh == null ? '' : Math.round(iEnh * 10 ** E.des) / 10 ** E.des;
+    const inp = tr.querySelector('input.lagerInp');
+    if (document.activeElement !== inp) inp.value = iEnh == null ? '' : String(Math.round(iEnh * 10 ** E.des) / 10 ** E.des).replace('.', ',');
     tr.querySelector('.bruk').innerHTML = bruk > 0 ? `${fmtKg(bruk)} kg${enhetTekst(bruk, ing, 2).replace('≈ ', '')}` : '–';
     const rekker = tr.querySelector('.rekker');
     if (iEnh != null && påLager == null) { rekker.innerHTML = `<span class="lite">fyll inn ${E.per}</span>`; rekker.className = 'tall rekker'; return; }
@@ -1231,6 +1307,11 @@ function loggBlanding(resept, R, { trekk = true, auto = false, dag = iDag(), id 
     trukket: [],
     ...(auto ? { auto: true } : {}),
   };
+  // Kraftfôret i roboten/på fôrbrettet for samme del av dagen som blandingen
+  const rr = data.resepter.find(x => (x.navn || 'Uten navn') === resept);
+  if (rr?.robotKraft && tall(rr.robotKraft.kgPerDyr) > 0 && tall(rr.antallDyr) > 0)
+    post.linjer.push({ navn: rr.robotKraft.navn, kg: Math.round(tall(rr.robotKraft.kgPerDyr) * tall(rr.antallDyr) / (R.perDag || 1) * 10) / 10,
+      robot: gruppe(rr) === 'melk' ? 'robot' : 'fôrbrett' });
   if (trekk) for (const l of post.linjer) {
     if (l.vann) continue;
     const k = lagerNøkkel(l.navn);
@@ -1289,6 +1370,7 @@ function visAutoValg() {
   });
 }
 function autoRegistrer() {
+  trekkEkstraVarer();
   const idag = iDag(), grense = dagStr(new Date(Date.now() - 31 * 864e5));
   let laget = [], endret = false;
   for (const r of data.resepter) {
@@ -1355,7 +1437,7 @@ function visLogg() {
   liste.innerHTML = data.logg.slice(0, loggAntall).map(p => `
     <details data-id="${esc(p.id)}" ${åpne.has(p.id) ? 'open' : ''}>
       <summary><span>${esc(p.auto ? new Date(p.tid).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' }) : dagFmt.format(new Date(p.tid)))}</span><span>${esc(p.resept)}${p.auto ? ' <span class="auto-merke">automatisk</span>' : ''}</span><b>${esc(fmt(tall(p.total), 0))} kg</b></summary>
-      <table>${(p.linjer || []).map(l => `<tr><td>${esc(l.navn)}</td><td class="tall">${esc(fmtKg(tall(l.kg)))} kg</td></tr>`).join('')}</table>
+      <table>${(p.linjer || []).map(l => `<tr><td>${esc(l.navn)}${l.robot ? ` <span class="auto-merke">${esc(l.robot === true ? 'robot' : l.robot)}</span>` : ''}</td><td class="tall">${esc(fmtKg(tall(l.kg)))} kg</td></tr>`).join('')}</table>
       <span class="hint">${p.trukket?.length ? 'Trukket fra lager.' : 'Ikke trukket fra lager.'}</span>
       <div class="knapper"><button class="sek" data-slett="${esc(p.id)}">🗑 Slett${p.trukket?.length ? ' (legges tilbake på lager)' : ''}</button></div>
     </details>`).join('');
@@ -1497,7 +1579,7 @@ function visProver() {
     <div class="prove" data-id="${esc(p.id)}">
       <div><label>Type</label><select class="p-type" data-f="type"><option value="grov">Grovfôr</option><option value="kraft">Kraftfôr</option></select></div>
       <div class="bred"><label>Prøve / produkt</label><input class="p-navn" data-f="navn" placeholder="f.eks. 1. slått 2026"></div>
-      ${PRØVEFELT.map(([f, l, st]) => `<div><label>${l}</label><input data-f="${f}" type="number" step="${st}" inputmode="decimal"></div>`).join('')}
+      ${PRØVEFELT.map(([f, l, st]) => `<div><label>${l}</label><input data-f="${f}" type="text" step="${st}" inputmode="decimal"></div>`).join('')}
       <div class="bred"><label>Fôrmiddel i resepten</label><select class="p-ing" data-f="ing"></select></div>
       <button class="ikon slett" title="Fjern prøve" aria-label="Fjern prøve">✕</button>
       <p class="hint p-kilde" style="grid-column:1/-1;margin:0" hidden></p>
@@ -1885,6 +1967,7 @@ function beregnKraft() {
   const robotFor = m => Math.max(0, (behov(m) - nelBlanding) / tall(k2.nel)) / (tall(k2.ts) / 100);
   const k2Kg = robotFor(melk), k2Ts = k2Kg * tall(k2.ts) / 100;
   sisteRobot = { kg: k2Kg, prøve: k2, melk };
+  settRobotKraft(r, k2.navn, k2Kg);
   if (melk < blandingDekker) varsel.push(`Blandingen dekker allerede ca. ${fmt(blandingDekker, 1)} kg melk – mer enn ønsket ytelse.`);
 
   // Kontroll av hele rasjonen
@@ -2505,6 +2588,7 @@ function beregnGruppe(r, k1, k2) {
       Omtrentlig – sjekk med rådgiveren.</p>`;
   sisteHel = linjer;
   sisteFôrbrett = { kg: k2Kg, prøve: k2 };
+  settRobotKraft(r, k2.navn, k2Kg);
   sisteRobot = null;
   $('brukHel').disabled = false; $('brukHel').hidden = false;
 }
@@ -2540,7 +2624,7 @@ function visNormer() {
   if (!ut.dataset.bygget) {
     ut.dataset.bygget = '1';
     ut.innerHTML = Object.entries(NORM_TEKST).map(([k, [t, st]]) => `<div><label for="norm-${k}">${t}</label>
-      <input id="norm-${k}" data-norm="${k}" type="number" step="${st}" min="0" inputmode="decimal"></div>`).join('');
+      <input id="norm-${k}" data-norm="${k}" type="text" step="${st}" min="0" inputmode="decimal"></div>`).join('');
     ut.querySelectorAll('[data-norm]').forEach(inp => inp.addEventListener('input', () => {
       const o = { ...(data.lager[NORM_NØKKEL] || {}) };
       if (inp.value === '') delete o[inp.dataset.norm]; else o[inp.dataset.norm] = inp.value;
@@ -2564,7 +2648,7 @@ $('nullstillKnapp').onclick = () => {
     return;
   }
   delete b.dataset.bekreft; b.textContent = '🗑 Nullstill fôrplanen';
-  for (const r of data.resepter) { r.ytelse = {}; delete r.grovMal; }
+  for (const r of data.resepter) { r.ytelse = {}; delete r.grovMal; delete r.robotKraft; }
   $('kraftValgRes').innerHTML = '';
   lagre(); lastInn();
   kortMelding('nullstillMelding', `Fôrplanen er nullstilt i ${data.resepter.length} resept${data.resepter.length > 1 ? 'er' : ''}.`, 8000);
