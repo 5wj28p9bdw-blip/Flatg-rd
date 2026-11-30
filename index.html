@@ -331,6 +331,7 @@
   <h2>Fôrlager</h2>
   <p class="hint" style="margin-top:0">Legg inn hva du har på lager. Forbruket regnes ut fra resepten over og antall dyr.
     For silo: sett typen til <b>Silo</b> under Ingredienser, så får du knappen <b>«📐 Regn ut fra mål»</b> her.</p>
+  <div id="lagerInfo"></div>
   <table id="lagerTabell">
     <thead><tr><th>Fôrmiddel</th><th class="tall">På lager</th><th class="tall">Bruk per dag</th><th class="tall">Rekker</th></tr></thead>
     <tbody></tbody>
@@ -383,7 +384,7 @@
 </main>
 
 <script>
-const VERSJON = '26 (30.11.2026)';
+const VERSJON = '27 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -449,7 +450,7 @@ window.app = {
       data = { resepter: nye.resepter, lager: nye.lager ?? data.lager, logg: nye.logg ?? data.logg, prover: nye.prover ?? data.prover };
       const i = data.resepter.findIndex(r => r.navn === navn);
       aktiv = i >= 0 ? i : Math.min(aktiv, data.resepter.length - 1);
-      const migrert = typeof migrerKraft === 'function' && migrerKraft();
+      const migrert = (typeof migrerKraft === 'function' && migrerKraft()) | (typeof migrerLager === 'function' && migrerLager());
       skrivLokalt(NØKKEL, data);
       lastInn();
       if (migrert) lagre();   // send de nye verdiene til de andre enhetene
@@ -840,7 +841,17 @@ function lagerKg(k, ing) {
   const { e, per } = enhetAv(ing);
   return e === 'kg' ? v : per > 0 ? v * per : null;
 }
-const lagerObj = k => (data.lager[k] && typeof data.lager[k] === 'object') ? data.lager[k] : {};
+const lagerObj = k => {
+  const x = data.lager[k];
+  if (typeof x === 'number') return { v: x, e: 'kg' };   // eldre format: bare kg
+  return x && typeof x === 'object' ? x : {};
+};
+// Gjør om gamle lagertall (bare kg) til nytt format, så de ikke forsvinner når pris/mål legges til
+function migrerLager() {
+  let endret = false;
+  for (const [k, x] of Object.entries(data.lager || {})) if (typeof x === 'number') { data.lager[k] = { v: x, e: 'kg' }; endret = true; }
+  return endret;
+}
 // Legg til (+) eller trekk fra (−) kg på lageret. Returnerer true hvis det ble endret.
 function endreLager(k, kg, ing = finnIng(k)) {
   const v = lagerIEnhet(k, ing), d = iEnhet(kg, ing);
@@ -1050,7 +1061,22 @@ function åpneMal(k) {
   rad.querySelector(m.form === 'taarn' ? '.m-d' : '.m-l').focus();
 }
 
+function visLagerInfo() {
+  const ut = $('lagerInfo'); if (!ut) return;
+  const r = data.resepter[aktiv], navn = r.navn || 'Uten navn';
+  const siste = data.logg.find(p => p.resept === navn && p.trukket?.length);
+  const auto = r.autoReg?.på;
+  ut.innerHTML = `<div class="banner ${auto ? 'ok' : 'mangler'}"><span>${auto
+      ? '🔄 Lageret trekkes ned automatisk hver dag (automatisk registrering er på).'
+      : 'Lageret trekkes bare ned når blandingen registreres.'}
+      ${siste ? `Sist trukket: ${esc(new Date(siste.tid).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'long' }))}.` : 'Ingen registreringer har trukket fra lageret ennå.'}</span>
+      ${auto ? '' : '<button class="sek" id="lagerAuto">Slå på automatisk</button>'}</div>`;
+  $('lagerAuto')?.addEventListener('click', () => {
+    r.autoReg = { på: true, fra: iDag() }; lagre(); visAutoValg(); visDagBanner(); autoRegistrer(); visLagerInfo();
+  });
+}
 function oppdaterLagerTall(r) {
+  visLagerInfo();
   const perDag = (1 + tall(r.svinn) / 100) * tall(r.antallDyr);
   $('lagerTabell').querySelectorAll('tbody tr[data-k]').forEach(tr => {
     const k = tr.dataset.k;
@@ -1103,8 +1129,15 @@ function registrer() {
   const r = data.resepter[aktiv];
   const post = loggBlanding(sisteBeregning.resept, regnUt(r), { trekk: $('trekkLager').checked });
   lagre(); oppdaterLagerTall(r); visLogg(); visDagBanner();
-  kortMelding('registrerMelding', `Registrert: ${fmt(post.total, 0)} kg ${post.resept}` +
-    (post.trukket.length ? ' – trukket fra lager.' : '.'), 6000);
+  kortMelding('registrerMelding', `Registrert: ${fmt(post.total, 0)} kg ${post.resept}.` + lagerTekst(post), 9000);
+}
+
+// Hva som ble trukket fra lageret, og hva som ikke kunne trekkes (mangler beholdning eller vekt per enhet)
+function lagerTekst(post) {
+  if (!$('trekkLager').checked && !post.auto) return ' Ikke trukket fra lageret (avkrysset).';
+  const ikke = post.linjer.filter(l => !l.vann && !post.trukket.includes(lagerNøkkel(l.navn))).map(l => l.navn);
+  return (post.trukket.length ? ` Trukket fra lageret: ${post.trukket.length} fôrmiddel${post.trukket.length > 1 ? 'er' : ''}.` : '') +
+    (ikke.length ? ` Ikke trukket: ${ikke.join(', ')} (legg inn beholdning under Lager${ikke.length ? ', og vekt per ball/m³ for rundball/silo' : ''}).` : '');
 }
 
 // Påminnelse øverst på Blanding: hvor mange av dagens blandinger som er registrert
@@ -1306,7 +1339,7 @@ function migrerKraft() {
   }
   return endret;
 }
-if (migrerKraft()) skrivLokalt(NØKKEL, data);
+if (migrerKraft() | migrerLager()) skrivLokalt(NØKKEL, data);
 function visKatalog() {
   const finnes = n => data.prover.some(p => p.type === 'kraft' && String(p.navn).trim().toLowerCase() === n.toLowerCase());
   $('katListe').innerHTML = Object.entries(KRAFTKATALOG).map(([n, k]) => `<label class="valg" style="margin:6px 0">
