@@ -364,6 +364,15 @@
     kation-anion-balanse (sinkyr) er ikke med. Kan justeres under Mer → Normer.</p>
 </section>
 
+<section class="ikke-utskrift" data-fane="plan" id="nullstill">
+  <h2>Nullstill fôrplanen</h2>
+  <p class="hint" style="margin-top:0">Tømmer fôrplanen i <b>alle</b> resepter: ytelse, årsavdrått, kraftfôrvalg, fordeling, vekt, opptak, kraftfôrgrense,
+    mineralblanding og mål for grovfôret. Reseptene (ingredienser og mengder), dyregruppe, prøver, kraftfôr, lager, priser, logg og normer beholdes.
+    Gjelder begge telefonene, og kan ikke angres.</p>
+  <div class="knapper"><button class="sek" id="nullstillKnapp" style="color:var(--rød)">🗑 Nullstill fôrplanen</button></div>
+  <p class="hint" id="nullstillMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+</section>
+
 <!-- ================= LAGER / LOGG / MER ================= -->
 <section class="ikke-utskrift" data-fane="lager">
   <h2>Fôrlager</h2>
@@ -432,7 +441,7 @@
 </main>
 
 <script>
-const VERSJON = '37 (30.11.2026)';
+const VERSJON = '38 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -2545,6 +2554,21 @@ function visNormer() {
   });
 }
 $('normNullstill').onclick = () => { delete data.lager[NORM_NØKKEL]; brukNormer(); visNormer(); lagre(); beregn(); };
+
+// ---------- Nullstill fôrplanen ----------
+$('nullstillKnapp').onclick = () => {
+  const b = $('nullstillKnapp');
+  if (!b.dataset.bekreft) {
+    b.dataset.bekreft = '1'; b.textContent = 'Trykk igjen for å slette fôrplanen i alle resepter';
+    setTimeout(() => { delete b.dataset.bekreft; b.textContent = '🗑 Nullstill fôrplanen'; }, 4000);
+    return;
+  }
+  delete b.dataset.bekreft; b.textContent = '🗑 Nullstill fôrplanen';
+  for (const r of data.resepter) { r.ytelse = {}; delete r.grovMal; }
+  $('kraftValgRes').innerHTML = '';
+  lagre(); lastInn();
+  kortMelding('nullstillMelding', `Fôrplanen er nullstilt i ${data.resepter.length} resept${data.resepter.length > 1 ? 'er' : ''}.`, 8000);
+};
 
 // ---------- Faner ----------
 const FANER = ['blanding', 'plan', 'lager', 'logg', 'mer'];
