@@ -140,7 +140,11 @@
         <div><label>Ta med</label><input type="checkbox" class="pf-med" ${p.med ? 'checked' : ''}></div>
         ${FELT.map(([f, l]) => `<div class="${f === 'navn' ? 'bred' : ''}"><label>${l}</label>
           <input data-f="${f}" ${f === 'navn' ? 'class="p-navn"' : 'type="number" step="any" inputmode="decimal"'} style="${p[f] == null || p[f] === '' ? 'border-color:var(--rød);background:#fff5f5' : ''}"></div>`).join('')}
-        <div class="bred"><label>Gjelder fôrmiddel i resepten</label><select class="pf-ing">
+        <div class="bred"><label>Hva skal gjøres</label><select class="pf-oppd">
+          <option value="">Legg til som ny prøve</option>
+          ${data.prover.filter(x => x.type !== 'kraft').map(x => `<option value="${esc(x.id)}">Oppdater «${esc(x.navn || '(uten navn)')}»${x.ing ? ` (${esc(x.ing)})` : ''}</option>`).join('')}
+        </select></div>
+        <div class="bred pf-ing-felt"><label>Gjelder fôrmiddel i resepten</label><select class="pf-ing">
           <option value="">(nytt fôrmiddel med prøvens navn)</option>
           ${data.resepter[aktiv].ingredienser.filter(n => String(n.navn).trim()).map(n => `<option value="${esc(n.navn)}">${esc(n.navn)}</option>`).join('')}
         </select></div>
@@ -160,21 +164,34 @@
       });
       div.querySelector('.pf-med').onchange = e => { p.med = e.target.checked; };
       const sel = div.querySelector('.pf-ing'); sel.value = p.ing || ''; sel.onchange = () => { p.ing = sel.value; };
+      const oppd = div.querySelector('.pf-oppd'), visOppd = () => { div.querySelector('.pf-ing-felt').hidden = !!oppd.value; };
+      oppd.value = p.oppdater || ''; visOppd();
+      oppd.onchange = () => { p.oppdater = oppd.value; visOppd(); };
     });
     $('pdfAvbryt').onclick = () => { funnet = []; visForhånd(); };
     $('pdfKopier').onclick = () => navigator.clipboard.writeText(lestTekst).then(
       () => { $('pdfKopier').textContent = '✓ Kopiert'; }, () => { $('pdfKopier').textContent = 'Kunne ikke kopiere'; });
     $('pdfLeggTil').onclick = () => {
       const valgt = funnet.filter(p => p.med);
+      const endringer = [];
+      let oppdatert = 0;
       for (const p of valgt) {
+        const gammel = p.oppdater && data.prover.find(x => x.id === p.oppdater);
+        if (gammel) { endringer.push(...oppdaterPrøve(gammel, p)); oppdatert++; continue; }
         const ny = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'grov', ing: p.ing || '', navn: String(p.navn || '').trim() };
         for (const [f] of FELT.slice(1)) ny[f] = p[f] == null ? '' : String(p[f]);
         data.prover.push(ny);
+        if (ny.ing) endringer.push(...oppdaterPrøve(ny, {}));   // TS % i resepten fra den nye prøven
       }
       funnet = []; visForhånd();
-      lagre(); visProver(); visKraftValg(); beregnFordeling();
-      const ukoblet = valgt.filter(p => !p.ing).length;
-      kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} prøve${valgt.length > 1 ? 'r' : ''}.` + (ukoblet ? ' Koble prøvene til grovfôret i resepten (over), så tas de med i fôrplanen.' : '') : 'Ingen prøver valgt.', 8000);
+      lagre(); lastInn();
+      const nye = valgt.length - oppdatert, ukoblet = valgt.filter(p => !p.oppdater && !p.ing).length;
+      const deler = [];
+      if (oppdatert) deler.push(`Oppdaterte ${oppdatert} prøve${oppdatert > 1 ? 'r' : ''}.`);
+      if (nye) deler.push(`La til ${nye} ny${nye > 1 ? 'e' : ''} prøve${nye > 1 ? 'r' : ''}.`);
+      if (endringer.length) deler.push('Resepten er oppdatert: ' + endringer.join('; ') + '.');
+      if (ukoblet) deler.push('Koble nye prøver til grovfôret i resepten (over), så tas de med i fôrplanen.');
+      kortMelding('pdfMelding', deler.join(' ') || 'Ingen prøver valgt.', 15000);
     };
   }
 
@@ -195,11 +212,21 @@
         feil.push(`${fil.name}: ${e.message || e}`);
       }
     }
-    // Foreslå hvilket fôrmiddel hver prøve gjelder (hvert fôrmiddel brukes bare én gang)
-    let kandidater = grovUtenPrøve().map(i => i.navn);
+    // Foreslå hva hver prøve gjelder: samme navn som en prøve som finnes → oppdater den;
+    // ellers gjett fôrmiddel blant grovfôret i resepten. Har fôrmiddelet prøve fra før → oppdater den.
+    const grovIResept = data.resepter[aktiv].ingredienser.filter(i => String(i.navn).trim() && tall(i.kg) > 0 && !IKKE_GROV.test(i.navn)).map(i => i.navn);
+    let kandidater = [...grovIResept];
     for (const p of funnet) {
-      p.ing = gjettFôrmiddel(p.navn, kandidater, funnet.length);
-      if (p.ing) kandidater = kandidater.filter(k => k !== p.ing);
+      const sammeNavn = data.prover.find(x => x.type !== 'kraft' && lagerNøkkel(x.navn) === lagerNøkkel(p.navn));
+      if (sammeNavn) { p.oppdater = sammeNavn.id; kandidater = kandidater.filter(k => lagerNøkkel(k) !== lagerNøkkel(sammeNavn.ing || sammeNavn.navn)); }
+    }
+    for (const p of funnet) {
+      if (p.oppdater) continue;
+      const g = gjettFôrmiddel(p.navn, kandidater, funnet.length);
+      if (!g) continue;
+      kandidater = kandidater.filter(k => k !== g);
+      const eksisterende = prøveFor(g);
+      if (eksisterende && eksisterende.type !== 'kraft') p.oppdater = eksisterende.id; else p.ing = g;
     }
     $('pdfMelding').innerHTML = feil.map(f => `<span class="varsel">${esc(f)}</span>`).join('<br>');
     visForhånd();

@@ -78,6 +78,9 @@
   .malboks .avvik-ok { color:var(--grønn); font-weight:700; } .malboks .avvik-stor { color:var(--rød); font-weight:700; }
   .malboks table { font-size:.85rem; background:#fff; border-radius:6px; }
   #loggListe details { border-bottom:1px solid #eee; padding:8px 0; }
+  .banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; border-radius:8px; padding:10px 12px; margin:0 0 12px; font-size:.95rem; }
+  .banner.mangler { background:#fff6e0; border:1px solid #f0d58a; } .banner.ok { background:var(--lys); color:var(--grønn); }
+  .auto-merke { font-size:.75rem; background:#e3eefa; color:#24527a; border-radius:4px; padding:1px 5px; }
   #loggListe summary { cursor:pointer; display:flex; gap:8px; flex-wrap:wrap; }
   #loggListe summary b { margin-left:auto; font-variant-numeric:tabular-nums; }
   #loggListe table { margin:6px 0; font-size:.9rem; }
@@ -127,6 +130,7 @@
     <h2 id="resultatTittel">Resultat</h2>
     <select id="reseptvalg" aria-label="Velg resept" class="ikke-utskrift"></select>
   </div>
+  <div id="dagBanner" class="ikke-utskrift"></div>
   <div class="info" id="nokkeltall"></div>
   <table id="resultat">
     <thead><tr>
@@ -315,6 +319,14 @@
 </section>
 
 <section class="ikke-utskrift" data-fane="logg">
+  <h2>Automatisk registrering</h2>
+  <p class="hint" style="margin-top:0">Appen registrerer blandingen for hver dag selv (og trekker fra lageret), så du slipper å trykke.
+    Bruker du ikke appen noen dager, tas de igjen neste gang den åpnes (inntil 31 dager tilbake). Avvik retter du ved å slette
+    dagens automatiske post og registrere på nytt.</p>
+  <div id="autoValg"></div>
+</section>
+
+<section class="ikke-utskrift" data-fane="logg">
   <h2>Logg over blandinger</h2>
   <div id="loggListe"></div>
   <div class="knapper"><button class="sek" id="flereLogg" onclick="loggAntall += 20; visLogg()" hidden>Vis flere</button></div>
@@ -351,7 +363,7 @@
 </main>
 
 <script>
-const VERSJON = '19 (30.11.2026)';
+const VERSJON = '20 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -495,6 +507,7 @@ function lastInn() {
   (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
   visReseptvalg();
   visProver();
+  visAutoValg();
   beregn();
 }
 
@@ -585,52 +598,72 @@ function lesSkjema() {
 }
 
 // ---------- Beregning ----------
-function beregn() {
-  const r = lesSkjema();
-  const ings = r.ingredienser.filter(i => tall(i.kg) > 0);
+// Regn ut en resept uten å røre skjermen (brukes av visningen og av automatisk registrering)
+function regnUt(r) {
+  const ings = (r.ingredienser || []).filter(i => tall(i.kg) > 0);
   const kgPerDyr = ings.reduce((s, i) => s + tall(i.kg), 0);
   const harTs = ings.some(i => tall(i.ts) > 0);
   const tsPerDyr = ings.reduce((s, i) => s + tall(i.kg) * tall(i.ts) / 100, 0);
+  const kgModus = r.modus === 'kg';
+  const v = r.vann || {}, vannPå = !!v.på, vannTs = v.modus !== 'kg';
+  const R = { ings, kgPerDyr, harTs, tsPerDyr, kgModus, vannPå, vannTs, tom: kgPerDyr <= 0 };
+  if (R.tom) return R;
+  // Vann: tørrstoffet er det samme, men blandingen blir våtere.
+  //   kg fersk med vann = kg TS / ønsket TS %  →  vann = det minus kg fôr
+  let vann = 0, vannTekst = '';
+  const tsFør = tsPerDyr / kgPerDyr * 100;
+  if (vannPå) {
+    if (vannTs) {
+      const mål = tall(v.malTs ?? 42);
+      if (!harTs) vannTekst = 'Fyll inn TS % på fôrmidlene for å regne ut vann.';
+      else if (!(mål >= 10 && mål < 100)) vannTekst = 'Legg inn ønsket TS % (f.eks. 42).';
+      else if (mål >= tsFør) vannTekst = `Blandingen har ${fmt(tsFør, 1)} % TS uten vann – det er allerede like vått eller våtere enn ${fmt(mål, 1)} %. Vann kan ikke gjøre den tørrere, så det tilsettes ikke vann.`;
+      else vann = tsPerDyr / (mål / 100) - kgPerDyr;
+    } else vann = Math.max(0, tall(v.kg));
+  }
+  const totalPerDyr = kgPerDyr + vann;
+  const tsEtter = tsPerDyr / totalPerDyr * 100;
+  const blandinger = Math.max(1, tall(r.blandinger) || 1);
+  // kg per blanding = kg/dyr/dag × antall dyr × (1 + svinn) / blandinger; fast mengde: fordel etter oppskriften (vann inkludert)
+  const faktor = !kgModus ? tall(r.antallDyr) * (1 + tall(r.svinn) / 100) / blandinger : tall(r.blanderKg) / totalPerDyr;
+  const rekke = ings.map(i => ({ navn: i.navn || '(uten navn)', perDyr: tall(i.kg), ing: i }));
+  if (vann > 0) {
+    const vl = { navn: 'Vann', perDyr: vann, ing: { enhet: 'kg' }, vann: true };
+    if (v.plass === 'forst') rekke.unshift(vl); else rekke.push(vl);
+  }
+  let sum = 0;
+  const linjer = rekke.map(l => {
+    const kg = l.perDyr * faktor; sum += kg;
+    return { ...l, kg, vekt: sum, andel: l.perDyr / totalPerDyr * 100 };
+  });
+  return Object.assign(R, { vann, vannTekst, tsFør, totalPerDyr, tsEtter, faktor, blandinger, linjer, sum,
+    perDag: kgModus ? 1 : blandinger });
+}
+
+function beregn() {
+  const r = lesSkjema();
   const tb = $('resultat').querySelector('tbody');
   const kgModus = r.modus === 'kg';
   $('varsel').textContent = '';
   $('feltBlandinger').hidden = kgModus;
   $('feltKg').hidden = !kgModus;
   $('antallDyrEtikett').textContent = kgModus ? 'Antall dyr (for fôrlager)' : 'Antall dyr';
-  const vannPå = r.vann.på, vannTs = r.vann.modus === 'ts';
-  $('vannFelt').hidden = !vannPå;
-  $('feltMalTs').hidden = !vannTs; $('feltVannKg').hidden = vannTs;
+  $('vannFelt').hidden = !r.vann.på;
+  $('feltMalTs').hidden = r.vann.modus === 'kg'; $('feltVannKg').hidden = r.vann.modus !== 'kg';
   $('vannInfo').textContent = '';
+  const R = regnUt(r);
 
-  if (kgPerDyr <= 0) {
+  if (R.tom) {
     tb.innerHTML = ''; $('nokkeltall').innerHTML = '';
     $('varsel').textContent = 'Legg inn minst ett fôrmiddel med kg per dyr.';
     $('registrerKnapp').disabled = true;
     sisteBeregning = null;
-    visLager(r); visLogg(); oppdaterProveValg(); beregnFordeling(); lagre();
+    visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); lagre();
     return;
   }
-
-  // Vann: tørrstoffet er det samme, men blandingen blir våtere.
-  //   kg fersk med vann = kg TS / ønsket TS %  →  vann = det minus kg fôr
-  let vann = 0, vannTekst = '';
-  const tsFør = kgPerDyr > 0 ? tsPerDyr / kgPerDyr * 100 : 0;
-  if (vannPå) {
-    if (vannTs) {
-      const mål = tall(r.vann.malTs);
-      if (!harTs) vannTekst = 'Fyll inn TS % på fôrmidlene for å regne ut vann.';
-      else if (!(mål >= 10 && mål < 100)) vannTekst = 'Legg inn ønsket TS % (f.eks. 42).';
-      else if (mål >= tsFør) vannTekst = `Blandingen har ${fmt(tsFør, 1)} % TS uten vann – det er allerede like vått eller våtere enn ${fmt(mål, 1)} %. Vann kan ikke gjøre den tørrere, så det tilsettes ikke vann.`;
-      else vann = tsPerDyr / (mål / 100) - kgPerDyr;
-    } else vann = Math.max(0, tall(r.vann.kg));
-  }
-  const totalPerDyr = kgPerDyr + vann;
-  const tsEtter = totalPerDyr > 0 ? tsPerDyr / totalPerDyr * 100 : 0;
-
-  let faktor, info;
+  const { vann, vannTekst, tsFør, tsEtter, totalPerDyr, faktor, harTs, tsPerDyr, linjer, sum } = R;
+  let info;
   if (!kgModus) {
-    // kg per blanding = kg/dyr/dag × antall dyr × (1 + svinn) / blandinger
-    faktor = r.antallDyr * (1 + r.svinn / 100) / r.blandinger;
     const totalBlanding = totalPerDyr * faktor;
     info = [
       ['Per blanding', fmt(totalBlanding, 0) + ' kg', true],
@@ -640,8 +673,6 @@ function beregn() {
     $('resultatTittel').textContent = `Resultat – ${r.navn || 'resept'}: ${fmt(r.antallDyr, 0)} dyr` +
       (r.blandinger > 1 ? `, ${fmt(r.blandinger, 0)} blandinger/dag` : '');
   } else {
-    // Fast mengde: fordel etter oppskriften (vann inkludert). Svinn påvirker ikke fordelingen.
-    faktor = r.blanderKg / totalPerDyr;
     info = [
       ['I blanderen', fmt(r.blanderKg, 0) + ' kg', true],
       ['Rekker til', fmt(faktor, 1) + ' dyr-dager'],
@@ -654,23 +685,13 @@ function beregn() {
     info.push(['Tørrstoff per dyr', fmt(tsPerDyr, 1) + ' kg TS']);
     info.push(['TS % i blandingen', vann > 0 ? `${fmt(tsFør, 1)} → ${fmt(tsEtter, 1)} %` : fmt(tsFør, 1) + ' %']);
   }
-  if (vannPå) $('vannInfo').innerHTML = vannTekst ? `<span class="varsel">${esc(vannTekst)}</span>`
+  if (r.vann.på) $('vannInfo').innerHTML = vannTekst ? `<span class="varsel">${esc(vannTekst)}</span>`
     : vann > 0 ? `Vann: <b>${fmt(vann, 1)} kg per dyr per dag</b> = <b>${fmtKg(vann * faktor)} kg i blanderen</b>` +
         (harTs ? `. TS % i blandingen: ${fmt(tsFør, 1)} → ${fmt(tsEtter, 1)} %.` : '.')
     : 'Legg inn vannmengde.';
   $('nokkeltall').innerHTML = info.map(([t, v, stor]) =>
     `<div><small>${t}</small><span class="${stor ? 'stort' : ''}">${v}</span></div>`).join('');
 
-  const rekke = ings.map(i => ({ navn: i.navn || '(uten navn)', perDyr: tall(i.kg), ing: i }));
-  if (vann > 0) {
-    const v = { navn: 'Vann', perDyr: vann, ing: { enhet: 'kg' }, vann: true };
-    if (r.vann.plass === 'forst') rekke.unshift(v); else rekke.push(v);
-  }
-  let sum = 0;
-  const linjer = rekke.map(l => {
-    const kg = l.perDyr * faktor; sum += kg;
-    return { ...l, kg, vekt: sum, andel: l.perDyr / totalPerDyr * 100 };
-  });
   tb.innerHTML = linjer.map(l => `<tr>
       <td>${l.vann ? '💧 ' : ''}${esc(l.navn)}</td>
       <td class="tall"><b>${fmtKg(l.kg)}</b>${l.vann ? '' : enhetTekst(l.kg, l.ing)}</td>
@@ -679,7 +700,7 @@ function beregn() {
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
   $('registrerKnapp').disabled = false;
   sisteBeregning = { resept: r.navn || 'Uten navn', total: sum, linjer };
-  visLager(r); visLogg(); oppdaterProveValg(); beregnFordeling(); lagre();
+  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); lagre();
 }
 
 function enhetTekst(kg, ing, des = 1) {
@@ -949,16 +970,20 @@ function oppdaterLagerTall(r) {
 }
 
 // ---------- Logg ----------
-function registrer() {
-  if (!sisteBeregning) return;
-  const trekk = $('trekkLager').checked;
+// ---------- Registrering ----------
+const dagStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const postDag = p => p.dag || dagStr(new Date(p.tid));
+const iDag = () => dagStr(new Date());
+// Lag en loggpost for en blanding og trekk fra lageret
+function loggBlanding(resept, R, { trekk = true, auto = false, dag = iDag(), id } = {}) {
   const post = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    tid: new Date().toISOString(),
-    resept: sisteBeregning.resept,
-    total: Math.round(sisteBeregning.total * 10) / 10,
-    linjer: sisteBeregning.linjer.map(l => ({ navn: l.navn, kg: Math.round(l.kg * 10) / 10, ...(l.vann ? { vann: true } : {}) })),
+    id: id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    tid: dag === iDag() ? new Date().toISOString() : new Date(dag + 'T12:00:00').toISOString(),
+    dag, resept,
+    total: Math.round(R.sum * 10) / 10,
+    linjer: R.linjer.map(l => ({ navn: l.navn, kg: Math.round(l.kg * 10) / 10, ...(l.vann ? { vann: true } : {}) })),
     trukket: [],
+    ...(auto ? { auto: true } : {}),
   };
   if (trekk) for (const l of post.linjer) {
     if (l.vann) continue;
@@ -966,11 +991,85 @@ function registrer() {
     if (endreLager(k, -l.kg)) post.trukket.push(k);
   }
   data.logg.unshift(post);
+  data.logg.sort((a, b) => b.tid.localeCompare(a.tid));
   if (data.logg.length > MAKS_LOGG) data.logg.length = MAKS_LOGG;
-  lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg();
+  return post;
+}
+function registrer() {
+  if (!sisteBeregning) return;
+  const r = data.resepter[aktiv];
+  const post = loggBlanding(sisteBeregning.resept, regnUt(r), { trekk: $('trekkLager').checked });
+  lagre(); oppdaterLagerTall(r); visLogg(); visDagBanner();
   kortMelding('registrerMelding', `Registrert: ${fmt(post.total, 0)} kg ${post.resept}` +
     (post.trukket.length ? ' – trukket fra lager.' : '.'), 6000);
 }
+
+// Påminnelse øverst på Blanding: hvor mange av dagens blandinger som er registrert
+function visDagBanner() {
+  const ut = $('dagBanner'); if (!ut) return;
+  const r = data.resepter[aktiv], R = sisteBeregning ? regnUt(r) : null;
+  if (!R || R.tom) { ut.innerHTML = ''; return; }
+  const navn = r.navn || 'Uten navn';
+  const antall = data.logg.filter(p => p.resept === navn && postDag(p) === iDag()).length;
+  const trengs = R.perDag;
+  if (r.autoReg?.på) {
+    ut.innerHTML = `<div class="banner ok">🔄 Registreres automatisk hver dag${antall ? ` – ${antall} av ${trengs} i dag` : ''}.</div>`;
+  } else if (antall >= trengs) {
+    ut.innerHTML = `<div class="banner ok">✓ Dagens blanding${trengs > 1 ? 'er' : ''} er registrert (${antall} av ${trengs}).</div>`;
+  } else {
+    ut.innerHTML = `<div class="banner mangler"><span>${antall ? `${antall} av ${trengs} blandinger registrert i dag.` : 'Dagens blanding er ikke registrert ennå.'}</span>
+      <button id="bannerReg">✓ Registrer dagens blanding</button></div>`;
+    $('bannerReg').onclick = registrer;
+  }
+}
+
+// Automatisk registrering for resepter der det er slått på
+function visAutoValg() {
+  const ut = $('autoValg'); if (!ut) return;
+  ut.innerHTML = data.resepter.map((r, i) => `<label class="valg"><input type="checkbox" data-i="${i}" ${r.autoReg?.på ? 'checked' : ''}>
+      ${esc(r.navn || 'Uten navn')}${r.autoReg?.på ? ` <span class="hint">– fra ${esc(new Date(r.autoReg.fra + 'T12:00').toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }))}</span>` : ''}</label>`).join('');
+  ut.querySelectorAll('input').forEach(cb => cb.onchange = () => {
+    const r = data.resepter[+cb.dataset.i];
+    r.autoReg = cb.checked ? { på: true, fra: iDag() } : { på: false };
+    lagre(); visAutoValg(); visDagBanner();
+    if (cb.checked) autoRegistrer();
+  });
+}
+function autoRegistrer() {
+  const idag = iDag(), grense = dagStr(new Date(Date.now() - 31 * 864e5));
+  let laget = [], endret = false;
+  for (const r of data.resepter) {
+    if (!r.autoReg?.på) continue;
+    const R = regnUt(r);
+    if (R.tom) continue;
+    const navn = r.navn || 'Uten navn';
+    let d = new Date((r.autoReg.fra > grense ? r.autoReg.fra : grense) + 'T12:00:00');
+    for (; dagStr(d) <= idag; d = new Date(d.getTime() + 864e5)) {
+      const dag = dagStr(d);
+      const har = data.logg.filter(p => p.resept === navn && postDag(p) === dag);
+      for (let n = har.length; n < R.perDag; n++) {
+        const id = `auto-${dag}-${lagerNøkkel(navn).replace(/[^a-z0-9æøå]+/g, '')}-${n}`;
+        if (data.logg.some(p => p.id === id) || r.autoReg.hopp?.includes(id)) continue;
+        laget.push(loggBlanding(navn, R, { auto: true, dag, id })); endret = true;
+      }
+    }
+  }
+  if (endret) {
+    lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg(); visDagBanner();
+    const dager = [...new Set(laget.map(p => p.dag))];
+    kortMelding('registrerMelding', `🔄 Registrerte automatisk ${laget.length} blanding${laget.length > 1 ? 'er' : ''}` +
+      (dager.length > 1 ? ` for ${dager.length} dager` : '') + '.', 8000);
+  }
+}
+// Start når synkroniseringen har hentet siste data (så to enheter ikke registrerer det samme)
+(async () => {
+  const vent = ms => new Promise(r => setTimeout(r, ms));
+  const t0 = Date.now();
+  while (!window.synkKlar && Date.now() - t0 < 4000) await vent(200);
+  if (window.synkKlar) await Promise.race([window.synkKlar, vent(10000)]);
+  autoRegistrer();
+  setInterval(autoRegistrer, 10 * 60 * 1000);
+})();
 
 function slettLogg(id, knapp) {
   if (!knapp.dataset.bekreft) {
@@ -981,11 +1080,15 @@ function slettLogg(id, knapp) {
   const i = data.logg.findIndex(p => p.id === id);
   if (i < 0) return;
   const [post] = data.logg.splice(i, 1);
+  if (post.auto) {   // husk at den er slettet, så den ikke registreres automatisk igjen
+    const r = data.resepter.find(r => (r.navn || 'Uten navn') === post.resept);
+    if (r?.autoReg) r.autoReg.hopp = [post.id, ...(r.autoReg.hopp || [])].slice(0, 60);
+  }
   for (const l of post.linjer) {
     const k = lagerNøkkel(l.navn);
     if (post.trukket?.includes(k)) endreLager(k, l.kg);
   }
-  lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg();
+  lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg(); visDagBanner();
 }
 
 function visLogg() {
@@ -998,13 +1101,34 @@ function visLogg() {
   const dagFmt = new Intl.DateTimeFormat('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   liste.innerHTML = data.logg.slice(0, loggAntall).map(p => `
     <details data-id="${esc(p.id)}" ${åpne.has(p.id) ? 'open' : ''}>
-      <summary><span>${esc(dagFmt.format(new Date(p.tid)))}</span><span>${esc(p.resept)}</span><b>${esc(fmt(tall(p.total), 0))} kg</b></summary>
+      <summary><span>${esc(p.auto ? new Date(p.tid).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' }) : dagFmt.format(new Date(p.tid)))}</span><span>${esc(p.resept)}${p.auto ? ' <span class="auto-merke">automatisk</span>' : ''}</span><b>${esc(fmt(tall(p.total), 0))} kg</b></summary>
       <table>${(p.linjer || []).map(l => `<tr><td>${esc(l.navn)}</td><td class="tall">${esc(fmtKg(tall(l.kg)))} kg</td></tr>`).join('')}</table>
       <span class="hint">${p.trukket?.length ? 'Trukket fra lager.' : 'Ikke trukket fra lager.'}</span>
       <div class="knapper"><button class="sek" data-slett="${esc(p.id)}">🗑 Slett${p.trukket?.length ? ' (legges tilbake på lager)' : ''}</button></div>
     </details>`).join('');
   liste.querySelectorAll('[data-slett]').forEach(b => b.onclick = () => slettLogg(b.dataset.slett, b));
   $('flereLogg').hidden = data.logg.length <= loggAntall;
+}
+
+// Ny analyse for en prøve som finnes: oppdater verdiene, og TS % i alle resepter som bruker fôrmiddelet.
+// Med «juster kg» på holdes tørrstoffet per dyr likt (kg = kg × gammel TS / ny TS).
+function oppdaterPrøve(p, ny) {
+  const koblet = p.ing || p.navn;          // behold koblingen selv om navnet endres
+  if (!p.ing) p.ing = koblet;
+  const endringer = [];
+  for (const f of ['ts', 'nel', 'aat', 'pbv', 'ndf']) if (ny[f] != null && ny[f] !== '') p[f] = String(ny[f]);
+  if (ny.navn) p.navn = String(ny.navn).trim();
+  const nyTs = tall(p.ts);
+  for (const r of data.resepter) for (const i of r.ingredienser || []) {
+    if (lagerNøkkel(i.navn) !== lagerNøkkel(koblet) || !(nyTs > 0)) continue;
+    const gTs = tall(i.ts), gKg = tall(i.kg);
+    if (Math.abs(gTs - nyTs) < 0.05) continue;
+    if ($('tsLas').checked && gTs > 0 && gKg > 0) i.kg = String(Math.round(gKg * gTs / nyTs * 10) / 10);
+    i.ts = String(nyTs);
+    endringer.push(`${i.navn}${data.resepter.length > 1 ? ` (${r.navn || 'resept'})` : ''}: TS ${fmt(gTs, 1)} → ${fmt(nyTs, 1)} %` +
+      (i.kg !== String(gKg) ? `, ${fmt(gKg, 1)} → ${fmt(tall(i.kg), 1)} kg/dyr` : ''));
+  }
+  return endringer;
 }
 
 // ---------- Grovfôrprøver og fordeling ----------
@@ -1086,6 +1210,7 @@ function visProver() {
     visKilde();
     div.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
       p[el.dataset.f] = el.value;
+      if (el.dataset.f === 'ing') { p.ingValgt = true; delete p.autoKoblet; }
       // Valgt et kraftfôr fra katalogen: bruk katalogens verdier (TS % beholdes)
       const kat = p.type === 'kraft' && el.dataset.f === 'navn' && KRAFTKATALOG[el.value.trim()];
       if (kat) {
@@ -1108,7 +1233,29 @@ function visProver() {
   });
   oppdaterProveValg();
 }
+// Koble prøver til fôrmidler i resepten når det bare finnes ett riktig valg
+function autoKoble() {
+  const r = data.resepter[aktiv];
+  const iResepten = n => r.ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(n));
+  const ledig = p => !p.ing && !p.ingValgt && !iResepten(p.navn);
+  let endret = false;
+  // Grovfôr
+  const grov = data.prover.filter(p => p.type !== 'kraft' && ledig(p));
+  let kand = grovUtenPrøve().map(i => i.navn);
+  for (const p of grov) {
+    const g = gjettFôrmiddel(p.navn, kand, grov.length);
+    if (g) { p.ing = g; p.autoKoblet = true; kand = kand.filter(k => k !== g); endret = true; }
+  }
+  // Kraftfôr: ett ukoblet kraftfôr og ett kraftfôr i resepten uten prøve
+  const kraft = data.prover.filter(p => p.type === 'kraft' && ledig(p));
+  const kraftIng = r.ingredienser.filter(i => tall(i.kg) > 0 && /kraft|formel|drøv|alka/i.test(i.navn) && !prøveFor(i.navn));
+  if (kraft.length === 1 && kraftIng.length === 1) { kraft[0].ing = kraftIng[0].navn; kraft[0].autoKoblet = true; endret = true; }
+  if (endret) lagre();
+  return endret;
+}
+
 function oppdaterProveValg() {
+  if (autoKoble()) visKraftValg();
   const navn = [...new Set(data.resepter[aktiv].ingredienser.map(i => String(i.navn).trim()).filter(Boolean))];
   $('proveListe').querySelectorAll('.prove').forEach(div => {
     const p = data.prover.find(x => x.id === div.dataset.id), sel = div.querySelector('.p-ing');
@@ -1147,7 +1294,7 @@ function visGrovOversikt() {
   const rader = r.ingredienser.filter(i => String(i.navn).trim() && tall(i.kg) > 0).map(i => ({ i, p: prøveFor(i.navn) }))
     .filter(({ i, p }) => p ? p.type !== 'kraft' : !IKKE_GROV.test(i.navn) && !(tall(i.kg) * tall(i.ts) / 100 > 0 && tall(i.kg) * tall(i.ts) / 100 < 0.5));
   const ledige = data.prover.filter(p => p.type !== 'kraft' && !r.ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(p.ing || p.navn)));
-  const sig = JSON.stringify([rader.map(({ i, p }) => [i.navn, i.kg, i.ts, p?.id, p?.navn]), ledige.map(p => [p.id, p.navn])]);
+  const sig = JSON.stringify([rader.map(({ i, p }) => [i.navn, i.kg, i.ts, p?.id, p?.navn, p?.autoKoblet]), ledige.map(p => [p.id, p.navn])]);
   if (sig === grovOversiktSig) return;
   grovOversiktSig = sig;
   const ut = $('grovOversikt');
@@ -1157,7 +1304,7 @@ function visGrovOversikt() {
     <h3>Grovfôr i resepten «${esc(r.navn || 'resept')}»</h3>
     <table><tbody>${rader.map(({ i, p }) => `<tr>
       <td><b>${esc(i.navn)}</b><span class="lite">${esc(fmt(tall(i.kg), 1))} kg/dyr${tall(i.ts) > 0 ? ` · ${esc(fmt(tall(i.ts), 1))} % TS` : ''}</span></td>
-      <td>${p ? `<span style="color:var(--grønn)">✓ Prøve: ${esc(p.navn || '(uten navn)')}</span>`
+      <td>${p ? `<span style="color:var(--grønn)">✓ Prøve: ${esc(p.navn || '(uten navn)')}</span>${p.autoKoblet ? ' <span class="auto-merke">koblet automatisk</span>' : ''}`
         : `<span class="varsel">Mangler prøve</span>${ledige.length ? `<select class="kobl" data-ing="${esc(i.navn)}" aria-label="Koble ${esc(i.navn)} til prøve" style="margin-top:4px">
             <option value="">Koble til prøve …</option>${ledige.map(l => `<option value="${esc(l.id)}">${esc(l.navn || '(uten navn)')}</option>`).join('')}</select>` : ''}`}</td></tr>`).join('')}
     </tbody></table>
@@ -1166,7 +1313,7 @@ function visGrovOversikt() {
   ut.querySelectorAll('select.kobl').forEach(sel => sel.onchange = () => {
     const p = data.prover.find(x => x.id === sel.value);
     if (!p) return;
-    p.ing = sel.dataset.ing;
+    p.ing = sel.dataset.ing; p.ingValgt = true; delete p.autoKoblet;
     lagre(); visProver(); beregnFordeling();
   });
 }

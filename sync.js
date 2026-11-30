@@ -28,7 +28,12 @@ function visTilstand(kode) {
   $('kodeVis').textContent = kode || '';
 }
 
+// Signal til appen om at siste data er hentet (brukes før automatisk registrering)
+let synkKlarFerdig;
+window.synkKlar = new Promise(r => { synkKlarFerdig = r; });
+
 if (!config) {
+  synkKlarFerdig();
   status('Synkronisering er ikke satt opp ennå. Oppskriftene lagres bare på denne enheten.');
 } else {
   const V = '10.14.1';
@@ -41,6 +46,7 @@ if (!config) {
   } catch { db = fs.getFirestore(app); }
 
   let kode = lesKode();
+  if (!kode) synkKlarFerdig();
   let avmeld = null;
   let sistKjent = null;   // JSON av siste versjon vi har sendt eller mottatt
   let timer = null;
@@ -82,6 +88,7 @@ if (!config) {
     avmeld?.();
     avmeld = fs.onSnapshot(dok(), { includeMetadataChanges: true }, snap => {
       const m = snap.metadata;
+      if (!m.fromCache) setTimeout(synkKlarFerdig, 300);
       if (!snap.exists()) {
         if (!m.fromCache && førsteGang !== 'koble') send();   // nytt dokument: last opp det vi har
         else if (!m.fromCache) status('Fant ingen data for denne koden ennå. Det du lagrer her, deles nå.');
