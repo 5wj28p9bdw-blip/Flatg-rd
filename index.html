@@ -442,7 +442,7 @@
 </main>
 
 <script>
-const VERSJON = '40 (30.11.2026)';
+const VERSJON = '41 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -2071,7 +2071,21 @@ function beregnHelBlanding({ r, yt, k1, k2, melk, grunn }) {
   const M = rasjonsModell(r);
   if (M.feil) { ut.innerHTML = `<p class="varsel">${esc(M.feil)}</p>`; return; }
   const K1 = somKand(k1), K2 = somKand(k2);
-  const x = M.regn(K1, K2, melk, andelModus(r) ? 0 : tall(yt.grunn));
+  const grunnInn = m => andelModus(r) ? 0 : Math.min(tall(yt.grunn), m);
+  let x = M.regn(K1, K2, melk, grunnInn(melk));
+  // Aldri over kraftfôrgrensen: krever ønsket ytelse mer kraftfôr, lages planen for høyeste ytelse innenfor grensen
+  const grense = maksKraft(r), innenfor = y => y && y.andelKraft <= grense + 1e-9;
+  const ønsketMelk = melk, ønsketAndel = x ? x.andelKraft : null;
+  let kappet = false;
+  if (!innenfor(x)) {
+    let lo = 0, hi = melk, best = null;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, y = M.regn(K1, K2, m, grunnInn(m)); if (innenfor(y)) { best = y; lo = m; } else hi = m; }
+    if (best) {
+      const m = Math.floor(best.melk * 10) / 10;
+      kappet = ønsketMelk - m >= 0.5;          // små avvik (avrunding) varsles ikke
+      melk = m; x = M.regn(K1, K2, melk, grunnInn(melk)) || best;
+    }
+  }
   const forslagT = anslåOpptak(M.vekt, ekm(melk, M.fett, M.prot));
   $('y-opptak').placeholder = M.fast ? '' : `beregnes (ca. ${fmt(forslagT, 1)})`;
   if (!x) { ut.innerHTML = '<p class="varsel">Rasjonen går ikke opp: blandingen klarer ikke å dekke grunnrasjonen ved dette opptaket. Senk ønsket ytelse eller grunnrasjonen, eller øk opptaket.</p>'; return; }
@@ -2118,8 +2132,14 @@ function beregnHelBlanding({ r, yt, k1, k2, melk, grunn }) {
   }
   const opptakTekst = M.fast ? `TS-opptak ${fmt(T, 1)} kg (lagt inn)`
     : `TS-opptak ${fmt(T, 1)} kg, beregnet med fyllverdi (grovfôr ${fmt(M.fvG, 2)}, kraftfôr ${fmt(NORM.fvKraft, 2)}) og opptakskapasitet ca. ${fmt(M.kapasitet(melk), 1)} FV`;
-  ut.innerHTML = `<h3>Hele blandingen (per ku per dag)</h3>` + robotLinje + varsel.map(v => `<p class="varsel">${esc(v)}</p>`).join('') +
-    `<p class="plan">Blandingen gir energi til <b>${fmt(grunn, 1)} kg melk</b> (${fmt(blandTs > 0 ? mål / blandTs : 0, 2)} MJ NEL per kg TS;
+  const kappTekst = kappet ? `<p class="varsel"><b>${fmtMelk(ønsketMelk)} kg melk ${ønsketAndel != null ? `krever ${fmt(ønsketAndel * 100, 0)} % kraftfôr</b> – over grensen på
+      ${fmt(grense * 100, 0)} %` : `går ikke opp</b> ved dette opptaket uten mer enn ${fmt(grense * 100, 0)} % kraftfôr`}. Med grovfôret og opptaket her gir rasjonen ca. <b>${fmtMelk(melk)} kg melk</b> innenfor grensen, og planen under er for det.
+      Vil du ha mer melk, trengs grovfôr med mer energi, høyere opptak (legg inn faktisk opptak), eller en høyere kraftfôrgrense.</p>` : '';
+  if (kappet) { settRobotKraft(r, k2.navn, robotKgF); sisteRobot = { kg: robotKgF, prøve: k2, melk }; }
+  ut.innerHTML = `<h3>Hele blandingen (per ku per dag)</h3>` + kappTekst + robotLinje + varsel.map(v => `<p class="varsel">${esc(v)}</p>`).join('') +
+    `<p class="plan">Grovfôr per ku: <b>${fmt(linjer.filter(l => !l.kraft).reduce((s, l) => s + l.kg, 0), 1)} kg</b> (${fmt(g, 1)} kg TS) ·
+      kraftfôr totalt ${fmt(linjer.find(l => l.kraft).kg + robotKgF, 1)} kg (${fmt(x.andelKraft * 100, 0)} % av TS).<br>
+      Blandingen gir energi til <b>${fmt(grunn, 1)} kg melk</b> (${fmt(blandTs > 0 ? mål / blandTs : 0, 2)} MJ NEL per kg TS;
       grovfôret har ${fmt(nelG, 2)}, kraftfôret ${fmt(tall(k1.nel), 2)}).</p>` +
     `<table><thead><tr><th>Fôrmiddel</th><th class="tall">kg TS</th><th class="tall">kg</th><th class="tall">Nå kg</th></tr></thead><tbody>` +
     linjer.map(l => {
