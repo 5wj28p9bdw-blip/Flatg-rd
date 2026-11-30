@@ -38,22 +38,42 @@
   }
 
   // ---------- Tolking ----------
+  // Etikettene kan være delt opp i PDF-teksten («Tørrsto ff», «N EL p20»), så bokstavene tillates å ha mellomrom.
+  const løs = ord => [...ord].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s?');
+  const NORFOR = '(?:\\s?(?:p\\s?20|20))';   // NEL20 / NEL p20 = NorFor; uten = gamle nasjonale verdier
   const PARAMS = {
-    nel: { re: /\bNEL\b|netto\s*energi/i, min: 3.5, max: 8.5 },
-    aat: { re: /\bAAT\b/i, min: 40, max: 140 },
-    pbv: { re: /\bPBV\b/i, min: -80, max: 150 },
-    ndf: { re: /\bNDF\b/i, ikke: /\b(i|d)NDF\b|ufordøy|fordøyelig|fordøybar|NDF\s*-?\s*f/i, min: 250, max: 800 },
-    ts:  { re: /t(ø|o|oe)rrstoff|^\s*TS\b/i, ikke: /\b(NEL|AAT|PBV|NDF)\b|protein|aske|sukker|stivelse|fett|per\s*kg/i, min: 12, max: 96 },
+    nel: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('NEL')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: 3.5, max: 8.5 },
+    aat: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('AAT')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: 40, max: 140 },
+    pbv: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('PBV')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: -80, max: 150 },
+    ndf: { re: /(?<![A-Za-zÆØÅæøå/])NDF(?![A-Za-zÆØÅæøå])/g, min: 250, max: 800 },
+    ts:  { re: new RegExp(`${løs('tørrstoff')}|${løs('torrstoff')}|^\\s*TS(?![A-Za-zÆØÅæøå])`, 'gi'), min: 12, max: 96 },
   };
-  const NAVN = /^(?:kundens\s+)?(?:prøve\s*(?:merking|merket|navn|id|nr\.?|beskrivelse)?|merking|prøvebeskrivelse|beskrivelse|fôrslag|fôrtype|fôrmiddel)\s*[:.\-]\s*(.+)$/i;
-
+  const NAVN = /(?:prøvens\s+navn|prøve\s*navn|prøvenavn|prøvemerking|prøve\s*merking|kundens\s+merking|merking|prøve|prøvebeskrivelse|fôrslag)\s*:\s*(.+?)\s*$/i;
+  const TALL = /^[-−]?\d+(?:[.,]\d+)?$/;
   const tilTall = s => parseFloat(s.replace(',', '.').replace(/^−/, '-'));
-  function tallILinje(linje) {
-    // Fjern «20» i NEL20/AAT20/PBV20 og eksponenter, så de ikke leses som verdier
-    const ren = linje.replace(/\b(NEL|AAT|PBV)\s*20\b/gi, '$1').replace(/\^?0[,.]75/g, '');
-    const m = ren.match(/[-−]?\d+(?:[.,]\d+)?/g) || [];
-    const første = ren.search(/[-−]?\d/);
-    return { etikett: første < 0 ? ren : ren.slice(0, første), tall: m.map(tilTall) };
+
+  // Finn etikettene i en linje og tallene rett etter hver av dem (stopper ved første ord/enhet).
+  function verdierILinje(linje) {
+    const treff = [];
+    for (const [p, def] of Object.entries(PARAMS)) {
+      def.re.lastIndex = 0;
+      let m;
+      while ((m = def.re.exec(linje))) treff.push({ p, start: m.index, slutt: m.index + m[0].length, norfor: /20\s*$/.test(m[0]) });
+    }
+    treff.sort((a, b) => a.start - b.start);
+    // Fjern overlappende treff (f.eks. «TS» inne i en annen etikett)
+    const brukt = treff.filter((t, i) => !treff.some((u, j) => j < i && u.slutt > t.start));
+    return brukt.map((t, i) => {
+      const resten = linje.slice(t.slutt, brukt[i + 1]?.start ?? linje.length);
+      const etikett = linje.slice(t.start, t.slutt) + resten.slice(0, resten.search(/[-−]?\d/) < 0 ? resten.length : resten.search(/[-−]?\d/));
+      // Hopp over enhet/kolon før tallet (høyst ~25 tegn), les så tall så lenge de står etter hverandre
+      const før = resten.search(/[-−]?\d/);
+      if (før < 0 || før > 25 || /[A-Za-zÆØÅæøå]{4,}/.test(resten.slice(0, før).replace(/MJ|kg|ts|TS|fôr|g\b/g, ''))) return null;
+      const tall = [];
+      for (const ord of resten.slice(før).trim().split(/\s+/)) { if (TALL.test(ord)) tall.push(tilTall(ord)); else break; }
+      if (!tall.length) return null;
+      return { p: t.p, norfor: t.norfor, tall: tall.map(v => justerEnhet(t.p, v, etikett)) };
+    }).filter(Boolean);
   }
   function justerEnhet(p, v, etikett) {
     if (p === 'ts' && /g\s*\/\s*kg/i.test(etikett) && v >= 120 && v <= 960) return v / 10;   // TS oppgitt i g/kg
@@ -64,21 +84,23 @@
 
   function tolk(linjer) {
     const blokker = [];
-    let cur = { rå: {} };
-    const ny = () => { if (Object.keys(cur.rå).length) blokker.push(cur); cur = { rå: {} }; };
+    let cur = { rå: {}, nf: {} };
+    const harVerdier = () => Object.keys(cur.rå).length > 0;
+    const ny = () => { if (harVerdier()) blokker.push(cur); cur = { rå: {}, nf: {} }; };
     for (const linje of linjer) {
       const n = linje.match(NAVN);
-      if (n && !/\b(NEL|AAT|PBV|NDF)\b/i.test(linje)) {
-        if (cur.navn && Object.keys(cur.rå).length) ny();
+      if (n && !/\d+\s*:\s*\d/.test(n[1]) && !/^\s*[\d.,\s]+$/.test(n[1]) && !/tatt ut|mottatt|dato/i.test(n[0].split(':')[0])) {
+        if (cur.navn && harVerdier()) ny();
         cur.navn = n[1].trim().slice(0, 40);
-        continue;
       }
-      const { etikett, tall } = tallILinje(linje);
-      if (!tall.length) continue;
-      const p = Object.keys(PARAMS).find(k => PARAMS[k].re.test(etikett) && !(PARAMS[k].ikke && PARAMS[k].ikke.test(etikett)));
-      if (!p) continue;
-      if (cur.rå[p]) ny();   // samme verdi igjen = neste prøve
-      cur.rå[p] = tall.map(v => justerEnhet(p, v, etikett));
+      for (const { p, norfor, tall } of verdierILinje(linje)) {
+        if (cur.rå[p]) {
+          if (cur.nf[p] && !norfor) continue;                       // har NorFor-verdien – hopp over gammel verdi
+          if (!cur.nf[p] && norfor) { cur.rå[p] = tall; cur.nf[p] = true; continue; }   // NorFor erstatter gammel
+          ny();                                                     // samme verdi igjen = neste prøve
+        }
+        cur.rå[p] = tall; cur.nf[p] = norfor;
+      }
     }
     ny();
 
@@ -89,10 +111,9 @@
       const nelIdx = (b.rå.nel || []).map((v, i) => iOmråde('nel', v) ? i : -1).filter(i => i >= 0);
       const kolonner = {};
       for (const [p, rå] of Object.entries(b.rå)) {
-        let verdier;
-        if (b.rå.nel && rå.length === b.rå.nel.length && nelIdx.length) verdier = nelIdx.map(i => iOmråde(p, rå[i]) ? rå[i] : undefined);
-        else verdier = rå.filter(v => iOmråde(p, v));
-        kolonner[p] = verdier;
+        kolonner[p] = b.rå.nel && rå.length === b.rå.nel.length && nelIdx.length
+          ? nelIdx.map(i => iOmråde(p, rå[i]) ? rå[i] : undefined)
+          : rå.filter(v => iOmråde(p, v));
       }
       const antall = Math.max(1, ...Object.values(kolonner).map(v => v.length));
       for (let i = 0; i < antall; i++) {
