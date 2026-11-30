@@ -402,7 +402,7 @@
 </main>
 
 <script>
-const VERSJON = '30 (30.11.2026)';
+const VERSJON = '31 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -548,7 +548,9 @@ function lastInn() {
   visFordelingFelt();
   visKraftValg();
   $('ingredienser').innerHTML = '';
-  (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
+  // Bygg alle radene før noe regnes ut (ellers ser beregningene en halvferdig resept)
+  lasterInn = true;
+  try { (r.ingredienser || []).forEach(ing => leggTilRad(ing, false)); } finally { lasterInn = false; }
   visReseptvalg();
   visProver();
   visAutoValg();
@@ -614,8 +616,9 @@ function leggTilRad(ing = { navn: '', kg: '', ts: '', enhet: 'kg', per: '' }, fo
 
   $('ingredienser').appendChild(rad);
   if (fokus) rad.querySelector('.navn').focus();
-  beregn();
+  if (!lasterInn) beregn();
 }
+var lasterInn = false;
 
 function lesSkjema() {
   const r = data.resepter[aktiv];
@@ -1537,7 +1540,7 @@ function grovUtenPrøve() {
 }
 // Gjett hvilket fôrmiddel en prøve gjelder: samme slåttnummer, felles ord, eller eneste kandidat
 function gjettFôrmiddel(prøvenavn, kandidater, antallPrøver = 1, tillatEneste = true) {
-  const nr = t => (String(t).match(/(\d)\s*\.?\s*(?:sl|slått|slatt|slaatt)/i) || [])[1];
+  const nr = t => (String(t).match(/(\d)\s*\.?\s*(?:sl|slått|slatt|slaatt)/i) || String(t).match(/(?:^|[^a-zæøå])(?:sl|slått|slatt|slaatt)\.?\s*(\d)(?!\d)/i) || [])[1];
   const n = nr(prøvenavn);
   if (n) { const m = kandidater.filter(k => nr(k) === n); if (m.length === 1) return m[0]; }
   const ord = t => new Set(String(t).toLowerCase().split(/[^a-zæøå0-9]+/).filter(w => w.length > 2 && !/^(20\d\d|sl)$/.test(w)));
@@ -1553,8 +1556,11 @@ function visGrovOversikt() {
   const r = data.resepter[aktiv];
   const rader = r.ingredienser.filter(i => String(i.navn).trim() && tall(i.kg) > 0).map(i => ({ i, p: prøveFor(i.navn) }))
     .filter(({ i, p }) => p ? p.type !== 'kraft' : !IKKE_GROV.test(i.navn) && !(tall(i.kg) * tall(i.ts) / 100 > 0 && tall(i.kg) * tall(i.ts) / 100 < 0.5));
-  const ledige = data.prover.filter(p => p.type !== 'kraft' && !r.ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(p.ing || p.navn)));
-  const sig = JSON.stringify([rader.map(({ i, p }) => [i.navn, i.kg, i.ts, p?.id, p?.navn, p?.autoKoblet]), ledige.map(p => [p.id, p.navn])]);
+  const grovPr = data.prover.filter(p => p.type !== 'kraft');
+  const koblingTil = p => r.ingredienser.find(i => lagerNøkkel(i.navn) === lagerNøkkel(p.ing || p.navn));
+  // Forslag: prøve med samme slåttnummer/navn som fôrmiddelet uten prøve
+  const forslagFor = i => grovPr.find(p => gjettFôrmiddel(p.navn, [i.navn], 1, false) === i.navn);
+  const sig = JSON.stringify([rader.map(({ i, p }) => [i.navn, i.kg, i.ts, p?.id, p?.navn, p?.autoKoblet]), grovPr.map(p => [p.id, p.navn, p.ing])]);
   if (sig === grovOversiktSig) return;
   grovOversiktSig = sig;
   const ut = $('grovOversikt');
@@ -1562,20 +1568,49 @@ function visGrovOversikt() {
   const mangler = rader.filter(x => !x.p).length;
   ut.innerHTML = `<div class="malboks" style="margin-bottom:12px">
     <h3>Grovfôr i resepten «${esc(r.navn || 'resept')}»</h3>
-    <table><tbody>${rader.map(({ i, p }) => `<tr>
-      <td><b>${esc(i.navn)}</b><span class="lite">${esc(fmt(tall(i.kg), 1))} kg/dyr${tall(i.ts) > 0 ? ` · ${esc(fmt(tall(i.ts), 1))} % TS` : ''}</span></td>
-      <td>${p ? `<span style="color:var(--grønn)">✓ Prøve: ${esc(p.navn || '(uten navn)')}</span>${p.autoKoblet ? ' <span class="auto-merke">koblet automatisk</span>' : ''}`
-        : `<span class="varsel">Mangler prøve</span>${ledige.length ? `<select class="kobl" data-ing="${esc(i.navn)}" aria-label="Koble ${esc(i.navn)} til prøve" style="margin-top:4px">
-            <option value="">Koble til prøve …</option>${ledige.map(l => `<option value="${esc(l.id)}">${esc(l.navn || '(uten navn)')}</option>`).join('')}</select>` : ''}`}</td></tr>`).join('')}
+    <table><tbody>${rader.map(({ i, p }) => {
+      if (p) return `<tr><td><b>${esc(i.navn)}</b><span class="lite">${esc(fmt(tall(i.kg), 1))} kg/dyr${tall(i.ts) > 0 ? ` · ${esc(fmt(tall(i.ts), 1))} % TS` : ''}</span></td>
+        <td><span style="color:var(--grønn)">✓ Prøve: ${esc(p.navn || '(uten navn)')}</span>${p.autoKoblet ? ' <span class="auto-merke">koblet automatisk</span>' : ''}</td></tr>`;
+      // Duplikat: fôrmiddelet heter det samme som en prøve som er koblet til et annet fôrmiddel → slå sammen inn i det
+      const eier = grovPr.find(x => lagerNøkkel(x.navn) === lagerNøkkel(i.navn) && koblingTil(x) && koblingTil(x) !== i);
+      const fp = eier ? null : forslagFor(i), fpTil = fp && koblingTil(fp);
+      const knapp = eier
+        ? `<button class="liten" data-kobl="${esc(eier.id)}" data-ing="${esc(koblingTil(eier).navn)}" data-dup="${esc(i.navn)}" style="display:block;margin:4px 0">Duplikat – slå sammen med «${esc(koblingTil(eier).navn)}»</button>`
+        : fp ? `<button class="liten" data-kobl="${esc(fp.id)}" data-ing="${esc(i.navn)}" ${fpTil && fpTil !== i ? `data-dup="${esc(fpTil.navn)}"` : ''} style="display:block;margin:4px 0">${fpTil && fpTil !== i
+            ? `Slå sammen med «${esc(fpTil.navn)}»` : `Koble til «${esc(fp.navn)}»`}</button>` : '';
+      return `<tr><td><b>${esc(i.navn)}</b><span class="lite">${esc(fmt(tall(i.kg), 1))} kg/dyr${tall(i.ts) > 0 ? ` · ${esc(fmt(tall(i.ts), 1))} % TS` : ''}</span></td>
+        <td><span class="varsel">${eier ? 'Duplikat' : 'Mangler prøve'}</span>${knapp}
+        ${grovPr.length ? `<select class="kobl" data-ing="${esc(i.navn)}" aria-label="Koble ${esc(i.navn)} til prøve" style="margin-top:4px">
+            <option value="">${fp ? 'Annen prøve …' : 'Koble til prøve …'}</option>${grovPr.map(l => { const til = koblingTil(l);
+              return `<option value="${esc(l.id)}">${esc(l.navn || '(uten navn)')}${til ? ` (nå: ${esc(til.navn)})` : ''}</option>`; }).join('')}</select>` : ''}</td></tr>`;
+    }).join('')}
     </tbody></table>
-    ${mangler ? `<p class="hint">Grovfôr uten prøve blir ikke med i fôrplanen. ${ledige.length ? 'Koble det til en prøve over,' : 'Hent prøven fra PDF eller legg den til under,'} så tas det med.</p>` : '<p class="hint">Alt grovfôret har prøve og er med i fôrplanen.</p>'}
+    ${mangler ? `<p class="hint">Grovfôr uten prøve blir ikke med i fôrplanen. Koble det til riktig prøve. Er prøven allerede lagt inn som et eget fôrmiddel
+      (duplikat), slås de sammen: mengden flyttes til ditt fôrmiddel, og duplikatet fjernes fra resepten.</p>` : '<p class="hint">Alt grovfôret har prøve og er med i fôrplanen.</p>'}
   </div>`;
-  ut.querySelectorAll('select.kobl').forEach(sel => sel.onchange = () => {
-    const p = data.prover.find(x => x.id === sel.value);
-    if (!p) return;
-    p.ing = sel.dataset.ing; p.ingValgt = true; delete p.autoKoblet;
-    lagre(); visProver(); beregnFordeling();
-  });
+  ut.querySelectorAll('[data-kobl]').forEach(b => b.onclick = () => kobleOgSlåSammen(data.prover.find(x => x.id === b.dataset.kobl), b.dataset.ing, b.dataset.dup));
+  ut.querySelectorAll('select.kobl').forEach(sel => sel.onchange = () => kobleOgSlåSammen(data.prover.find(x => x.id === sel.value), sel.dataset.ing));
+}
+// Koble prøven til fôrmiddelet «navn». Var prøven koblet til et annet fôrmiddel i resepten (f.eks. et duplikat som
+// «Bruk forslaget» la til), flyttes mengden derfra og duplikatet fjernes.
+function kobleOgSlåSammen(p, navn, duplikatNavn) {
+  if (!p) return;
+  const r = data.resepter[aktiv];
+  const mål = r.ingredienser.find(i => lagerNøkkel(i.navn) === lagerNøkkel(navn));
+  const gammel = r.ingredienser.find(i => i !== mål && lagerNøkkel(i.navn) === lagerNøkkel(duplikatNavn || p.ing || p.navn));
+  p.ing = navn; p.ingValgt = true; delete p.autoKoblet;
+  let melding = `«${navn}» er koblet til prøven «${p.navn}».`;
+  if (mål && gammel) {
+    if (tall(gammel.kg) > 0) mål.kg = gammel.kg;
+    if (tall(p.ts) > 0) mål.ts = p.ts;
+    r.ingredienser = r.ingredienser.filter(i => i !== gammel);
+    // ta med lager/pris fra duplikatet hvis fôrmiddelet ikke har det selv
+    const kg = lagerNøkkel(gammel.navn), km = lagerNøkkel(navn);
+    if (data.lager[kg] && !data.lager[km]) data.lager[km] = data.lager[kg];
+    melding = `Slått sammen: «${gammel.navn}» er fjernet, og ${fmt(tall(mål.kg), 1)} kg/dyr er flyttet til «${navn}».`;
+  }
+  lagre(); lastInn();
+  kortMelding('pdfMelding', melding, 9000);
 }
 $('nyProve').onclick = () => {
   data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), navn: '', ing: '' });
@@ -1684,6 +1719,7 @@ function beregnFordeling() {
 
 $('brukFordeling').onclick = () => {
   if (!sisteFordeling) return;
+  if (!sjekkKobling(sisteFordeling.map(x => x.p))) return;
   let endret = 0;
   for (const { p, kg } of sisteFordeling) {
     const navn = (p.ing || p.navn || '').trim();
@@ -1931,8 +1967,22 @@ function beregnHelBlanding({ r, yt, k1, k2, melk, grunn }) {
   sisteHel = linjer;
   $('brukHel').disabled = false; $('brukHel').hidden = false;
 }
+// Før forslaget legges inn: prøver som ikke er koblet, mens resepten har grovfôr uten prøve → be om kobling
+function sjekkKobling(prøver) {
+  autoKoble();
+  const uten = grovUtenPrøve();
+  const ukoblet = prøver.filter(p => p.type !== 'kraft' && !p.ing && !p.ingValgt && !data.resepter[aktiv].ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(p.navn)));
+  if (uten.length && ukoblet.length) {
+    visFane('plan');
+    kortMelding('pdfMelding', `Koble først grovfôret i resepten (${uten.map(i => i.navn).join(', ')}) til prøvene (${ukoblet.map(p => p.navn).join(', ')}) i oversikten under – ellers blir de lagt inn som nye fôrmidler.`, 12000);
+    $('grovOversikt').scrollIntoView({ behavior: 'smooth' });
+    return false;
+  }
+  return true;
+}
 $('brukHel').onclick = () => {
   if (!sisteHel) return;
+  if (!sjekkKobling(sisteHel.map(l => l.p))) return;
   for (const l of sisteHel) {
     const navn = (l.p.ing || l.p.navn || '').trim();
     if (!navn) continue;
