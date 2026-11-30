@@ -223,6 +223,7 @@
   <label class="valg"><input type="checkbox" id="tsLas" checked> Når jeg endrer TS %, juster kg så dyra får like mye tørrstoff</label>
   <p class="hint">TS % er valgfritt. Velg type for grovfôret: <b>Rundball</b> (fyll inn kg per ball) eller <b>Silo</b> (fyll inn egenvekt i kg per m³) – da viser appen antall baller eller m³, og lageret føres i samme enhet. Typisk egenvekt i plansilo er 600–800 kg/m³ avhengig av tørrstoff og pakking; vei gjerne en prøve.</p>
   <p class="hint" id="tsMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <div id="kraftVarsel"></div>
 </section>
 
 <section class="ikke-utskrift" data-fane="blanding" id="kostnad">
@@ -403,7 +404,7 @@
 </main>
 
 <script>
-const VERSJON = '34 (30.11.2026)';
+const VERSJON = '35 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -708,7 +709,7 @@ function beregn() {
     $('varsel').textContent = 'Legg inn minst ett fôrmiddel med kg per dyr.';
     $('registrerKnapp').disabled = true;
     sisteBeregning = null;
-    visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); lagre();
+    visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); lagre();
     return;
   }
   const { vann, vannTekst, tsFør, tsEtter, totalPerDyr, faktor, harTs, tsPerDyr, linjer, sum } = R;
@@ -750,7 +751,7 @@ function beregn() {
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
   $('registrerKnapp').disabled = false;
   sisteBeregning = { resept: r.navn || 'Uten navn', total: sum, linjer };
-  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); lagre();
+  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); lagre();
 }
 
 function enhetTekst(kg, ing, des = 1) {
@@ -1997,9 +1998,46 @@ function sjekkKobling(prøver) {
   }
   return true;
 }
+// ---------- Bare ett kraftfôr i blandingen ----------
+// Kraftfôr i resepten: fôrmidler koblet til en kraftfôrprøve, eller som heter noe med kraftfôr/Formel/Natura o.l.
+const erKraftIng = i => { const p = prøveFor(i.navn); return p ? p.type === 'kraft' : /kraftf[ôo]r|formel|drøv|natura|alka/i.test(i.navn); };
+// Sørg for at kraftfôret i blandingen (k1) har én rad i resepten: gjenbruk en kraftfôrrad som finnes, fjern de andre.
+function ettKraftfôr(k1) {
+  const r = data.resepter[aktiv];
+  const kraft = r.ingredienser.filter(erKraftIng);
+  let mål = kraft.find(i => lagerNøkkel(i.navn) === lagerNøkkel(k1.ing || k1.navn)) || kraft[0];
+  if (mål && lagerNøkkel(k1.ing || k1.navn) !== lagerNøkkel(mål.navn)) {
+    // andre kraftfôrprøver som var koblet til denne raden, slippes
+    for (const p of data.prover) if (p !== k1 && p.type === 'kraft' && lagerNøkkel(p.ing) === lagerNøkkel(mål.navn)) { p.ing = ''; p.ingValgt = true; delete p.autoKoblet; }
+    k1.ing = mål.navn; k1.ingValgt = true; delete k1.autoKoblet;
+  }
+  const fjernet = kraft.filter(i => i !== mål).map(i => i.navn);
+  if (fjernet.length) r.ingredienser = r.ingredienser.filter(i => i === mål || !erKraftIng(i));
+  if (mål && tall(k1.ts) > 0) mål.ts = k1.ts;
+  return fjernet;
+}
+function visKraftVarsel() {
+  const ut = $('kraftVarsel'); if (!ut) return;
+  const r = data.resepter[aktiv], kraft = r.ingredienser.filter(i => String(i.navn).trim() && erKraftIng(i));
+  if (kraft.length <= 1) { ut.innerHTML = ''; return; }
+  const k1 = data.prover.find(p => p.id === r.ytelse?.k1 && p.type === 'kraft');
+  const behold = kraft.find(i => k1 && lagerNøkkel(i.navn) === lagerNøkkel(k1.ing || k1.navn)) || kraft[0];
+  ut.innerHTML = `<div class="banner mangler"><span>Blandingen skal bare ha ett kraftfôr, men har ${kraft.length}: ${esc(kraft.map(i => i.navn).join(', '))}.</span>
+    <button class="sek" id="ettKraftKnapp">Behold bare «${esc(behold.navn)}»</button></div>`;
+  $('ettKraftKnapp').onclick = () => {
+    r.ingredienser = r.ingredienser.filter(i => i === behold || !erKraftIng(i));
+    lagre(); lastInn();
+    kortMelding('tsMelding', `Beholdt bare «${behold.navn}» som kraftfôr i blandingen.`, 6000);
+  };
+}
+
 $('brukHel').onclick = () => {
   if (!sisteHel) return;
   if (!sjekkKobling(sisteHel.map(l => l.p))) return;
+  // Bare ett kraftfôr i blandingen: gjenbruk kraftfôrraden og fjern andre
+  const k1 = sisteHel.find(l => l.kraft)?.p;
+  const fjernetKraft = k1 ? ettKraftfôr(k1) : [];
+  if (fjernetKraft.length || k1) { lagre(); lastInn(); }
   for (const l of sisteHel) {
     const navn = (l.p.ing || l.p.navn || '').trim();
     if (!navn) continue;
@@ -2011,7 +2049,8 @@ $('brukHel').onclick = () => {
   }
   beregn(); visProver();
   visFane('blanding');
-  kortMelding('registrerMelding', '✓ Forslaget fra fôrplanen er lagt inn i resepten. Sjekk «vekta skal vise» – og «Kraftfôr i roboten» lenger ned.', 9000);
+  kortMelding('registrerMelding', '✓ Forslaget fra fôrplanen er lagt inn i resepten. Sjekk «vekta skal vise» – og «Kraftfôr i roboten» lenger ned.' +
+    (fjernetKraft.length ? ` Blandingen har bare ett kraftfôr – fjernet: ${fjernetKraft.join(', ')}.` : ''), 10000);
 };
 
 // ---------- Kraftfôr som kan velges i søket ----------
@@ -2179,6 +2218,7 @@ $('medEnkelt').onchange = () => { if ($('kraftValgRes').innerHTML) finnKraftPar(
 
 $('brukKraft').onclick = () => {
   if (!sisteKraft) return;
+  if (ettKraftfôr(sisteKraft.k1).length || true) { lagre(); lastInn(); }
   const { k1, kg } = sisteKraft, navn = (k1.ing || k1.navn || 'Kraftfôr').trim();
   const rad = [...$('ingredienser').children].find(d => lagerNøkkel(d.querySelector('.navn').value) === lagerNøkkel(navn));
   if (rad) { rad.querySelector('.kg').value = kg; if (tall(k1.ts) > 0) rad.querySelector('.ts').value = k1.ts; }
