@@ -160,11 +160,7 @@
       <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
       <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
     </div>
-    <datalist id="fkProdukter">
-      <option value="Formel Elite Normal"><option value="Formel Elite Høg"><option value="Formel Fiber Elite">
-      <option value="Formel Premium"><option value="Formel Energi Premium"><option value="Formel Optima">
-      <option value="Formel Favør"><option value="Formel Basis"><option value="Formel Mer Mjølk">
-    </datalist>
+    <datalist id="fkProdukter"></datalist>
     <p class="hint">Fyll inn bare de målene du vil styre etter – tomme felt brukes ikke. Står «kg TS/dag» tomt, brukes det grovfôret resepten har nå.</p>
     <div id="fordelingRes"></div>
     <div class="knapper"><button id="brukFordeling" disabled>Bruk fordelingen i resepten</button></div>
@@ -322,7 +318,7 @@
 </main>
 
 <script>
-const VERSJON = '14 (30.11.2026)';
+const VERSJON = '15 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -985,6 +981,22 @@ const PARAM = [
   { k: 'pbv', navn: 'PBV20', enhet: 'g/kg TS',  skala: 10,  des: 0 },
   { k: 'ndf', navn: 'NDF',   enhet: 'g/kg TS',  skala: 20,  des: 0 },
 ];
+// Kraftfôr med oppgitte NorFor-verdier (per kg TS) fra leverandørenes produktsider / faggrunnlag.
+// Hentet via søk 30.11.2026 – ikke kontrollert mot deklarasjonen. TS % er ikke oppgitt og må fylles inn.
+const KRAFTKATALOG = {
+  'Formel Elite Normal': { nel: 7.08, aat: 122, pbv: 19, kilde: 'Felleskjøpet – verdier for Formel Elite 80 (gammelt navn), fra «Oppdatert faggrunnlag for redusert fosforutslipp», Rogaland 2023' },
+  'DRØV Gunstig (Strand Unikorn)': { nel: 7.0, aat: 122, pbv: 5, kilde: 'Norgesfôr/Strand Unikorn, produktside' },
+  'DRØV Energirik (Strand Unikorn)': { nel: 7.0, aat: 123, kilde: 'Norgesfôr/Strand Unikorn, produktside (PBV20 oppgitt som 10–29 – fyll inn fra deklarasjonen)' },
+  'ALKA Mjølk (Strand Unikorn)': { nel: 7.3, aat: 118, pbv: 20, kilde: 'Norgesfôr/Strand Unikorn, produktside' },
+  'DRØV Genial (Norgesfôr)': { nel: 7.3, aat: 130, pbv: 0, kilde: 'Norgesfôr, produktside (PBV-varianter: lav −20, høy 30)' },
+  'DRØV Fase 1 (Norgesfôr)': { nel: 7.5, aat: 135, pbv: 0, kilde: 'Norgesfôr, produktside (PBV-varianter: lav −20, høy 30)' },
+  'DRØV Fiber (Norgesfôr)': { nel: 6.4, aat: 107, pbv: 9, kilde: 'Norgesfôr, produktside' },
+  'DRØV 12000 (Røv Mølle)': { nel: 7.6, aat: 139, pbv: 0, kilde: 'Norgesfôr/Røv Mølle, produktside' },
+};
+const KRAFTNAVN = [...Object.keys(KRAFTKATALOG), 'Formel Elite Høg', 'Formel Elite Låg', 'Formel Fiber Elite', 'Formel Premium',
+  'Formel Energi Premium', 'Formel Optima', 'Formel Favør', 'Formel Basis', 'Formel Mer Mjølk'];
+$('fkProdukter').innerHTML = KRAFTNAVN.map(n => `<option value="${esc(n)}">${KRAFTKATALOG[n] ? 'med forslag til verdier' : 'fyll inn fra deklarasjonen'}</option>`).join('');
+
 const PRØVEFELT = [
   ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1],
   ['ndf', 'NDF g', 1], ['min', 'Min %', 5], ['maks', 'Maks %', 5],
@@ -1006,6 +1018,7 @@ function visProver() {
       ${PRØVEFELT.map(([f, l, st]) => `<div><label>${l}</label><input data-f="${f}" type="number" step="${st}" inputmode="decimal"></div>`).join('')}
       <div class="bred"><label>Fôrmiddel i resepten</label><select class="p-ing" data-f="ing"></select></div>
       <button class="ikon slett" title="Fjern prøve" aria-label="Fjern prøve">✕</button>
+      <p class="hint p-kilde" style="grid-column:1/-1;margin:0;color:#8a5a00" hidden></p>
     </div>`).join('') : '<p class="hint">Ingen prøver lagt inn ennå.</p>';
   $('proveListe').querySelectorAll('.prove').forEach(div => {
     const p = data.prover.find(x => x.id === div.dataset.id);
@@ -1018,8 +1031,24 @@ function visProver() {
       if (kraft) navn.setAttribute('list', 'fkProdukter'); else navn.removeAttribute('list');
     };
     visType();
+    const visKilde = () => {
+      const k = div.querySelector('.p-kilde');
+      k.hidden = !p.kilde || p.type !== 'kraft';
+      k.textContent = p.kilde ? `⚠ Forslag fra ${p.kilde}. Kontroller mot deklarasjonen for ditt parti${String(p.ts ?? '').trim() ? '' : ', og fyll inn TS %'}.` : '';
+    };
+    visKilde();
     div.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
-      p[el.dataset.f] = el.value; lagre();
+      p[el.dataset.f] = el.value;
+      // Valgt et kraftfôr fra katalogen: bruk katalogens verdier (TS % beholdes)
+      const kat = p.type === 'kraft' && el.dataset.f === 'navn' && KRAFTKATALOG[el.value.trim()];
+      if (kat) {
+        for (const f of ['nel', 'aat', 'pbv']) {
+          p[f] = kat[f] == null ? '' : String(kat[f]); div.querySelector(`[data-f="${f}"]`).value = p[f];
+        }
+        p.kilde = kat.kilde;
+      } else if (el.dataset.f === 'navn' && p.kilde && !KRAFTKATALOG[el.value.trim()]) delete p.kilde;
+      visKilde();
+      lagre();
       if (el.dataset.f === 'type') { visType(); visKraftValg(); }
       if (el.dataset.f === 'navn') visKraftValg();
       beregnFordeling();
