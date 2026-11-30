@@ -336,6 +336,24 @@
     endres med opptaket. Bruk det som et utgangspunkt – fôrplan i NorFor gir et sikrere svar.</p>
 </section>
 
+<section class="ikke-utskrift steg" id="mineraler" data-fane="plan">
+  <h2><span class="nr">4</span> Mineraler</h2>
+  <p class="hint" style="margin-top:0">Behovet for kalsium, fosfor, magnesium, natrium og kalium sammenlignet med det grovfôr, kraftfôr og mineralblanding gir.
+    Legg inn innholdet i mineralblandingen du bruker (fra sekken), så regner appen ut hvor mye som trengs.</p>
+  <div class="rad">
+    <div><label for="y-minCa">Mineralblanding: Ca %</label><input id="y-minCa" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 18"></div>
+    <div><label for="y-minP">P %</label><input id="y-minP" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
+    <div><label for="y-minMg">Mg %</label><input id="y-minMg" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 6"></div>
+    <div><label for="y-minNa">Na %</label><input id="y-minNa" type="number" min="0" step="0.1" inputmode="decimal" placeholder="f.eks. 8"></div>
+  </div>
+  <div id="minRes"></div>
+  <div class="knapper"><button id="brukMineral" hidden>Bruk i resepten</button></div>
+  <p class="hint" id="minMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <p class="hint">Normer per kg TS, økende med ytelsen (10 → 40 kg EKM): Ca 2,8 → 4,0 g, P 1,8 → 2,2 g, Mg 2,0 g, Na 1,0 g, K 6,0 g –
+    Ca, P og Na er satt etter NorFor-normen per dag ved 30 kg EKM; Mg og K etter Tines anbefaling (Mg 2,0 g/kg TS gir margin mot graskrampe). Omtrentlig: sporstoffer (selen, jod m.m.), vitaminer og
+    kation-anion-balanse (sinkyr) er ikke med. Kan justeres under Mer → Normer.</p>
+</section>
+
 <!-- ================= LAGER / LOGG / MER ================= -->
 <section class="ikke-utskrift" data-fane="lager">
   <h2>Fôrlager</h2>
@@ -404,7 +422,7 @@
 </main>
 
 <script>
-const VERSJON = '35 (30.11.2026)';
+const VERSJON = '36 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -546,7 +564,7 @@ function lastInn() {
   const gm = r.grovMal || {};
   for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'rp', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   const yt = r.ytelse || {};
-  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'robotAndel', 'aar', 'sin']) $('y-' + f).value = yt[f] ?? '';
+  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'robotAndel', 'aar', 'sin', 'minCa', 'minP', 'minMg', 'minNa']) $('y-' + f).value = yt[f] ?? '';
   visÅrsavdrått();
   $('y-fordeling').value = yt.fordeling === 'grunn' ? 'grunn' : 'andel';
   visFordelingFelt();
@@ -751,7 +769,7 @@ function beregn() {
     `<tr class="sum"><td>Totalt</td><td class="tall">${fmt(sum, 0)}</td><td class="tall"></td><td class="tall">100 %</td></tr>`;
   $('registrerKnapp').disabled = false;
   sisteBeregning = { resept: r.navn || 'Uten navn', total: sum, linjer };
-  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); lagre();
+  visLager(r); visLogg(); visDagBanner(); oppdaterProveValg(); beregnFordeling(); visKostnad(); visRobot(); visKraftVarsel(); beregnMineraler(); lagre();
 }
 
 function enhetTekst(kg, ing, des = 1) {
@@ -1323,7 +1341,7 @@ function oppdaterPrøve(p, ny) {
   const koblet = p.ing || p.navn;          // behold koblingen selv om navnet endres
   if (!p.ing) p.ing = koblet;
   const endringer = [];
-  for (const f of ['ts', 'nel', 'aat', 'pbv', 'rp', 'ndf', 'fv']) if (ny[f] != null && ny[f] !== '') p[f] = String(ny[f]);
+  for (const f of ['ts', 'nel', 'aat', 'pbv', 'rp', 'ndf', 'fv', 'ca', 'p', 'mg', 'na', 'kk']) if (ny[f] != null && ny[f] !== '') p[f] = String(ny[f]);
   if (ny.navn) p.navn = String(ny.navn).trim();
   const nyTs = tall(p.ts);
   for (const r of data.resepter) for (const i of r.ingredienser || []) {
@@ -1439,7 +1457,7 @@ $('katLeggTil').onclick = () => {
 $('fkProdukter').innerHTML = KRAFTNAVN.map(n => `<option value="${esc(n)}">${KRAFTKATALOG[n] ? 'med forslag til verdier' : 'fyll inn fra deklarasjonen'}</option>`).join('');
 
 const PRØVEFELT = [
-  ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1], ['rp', 'Råprotein g', 1], ['fv', 'Fyllverdi', 0.01],
+  ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1], ['rp', 'Råprotein g', 1], ['fv', 'Fyllverdi', 0.01], ['ca', 'Ca g', 0.1], ['p', 'P g', 0.1], ['mg', 'Mg g', 0.1], ['na', 'Na g', 0.1], ['kk', 'K g', 0.1],
   ['ndf', 'NDF g', 1], ['min', 'Min %', 5], ['maks', 'Maks %', 5], ['pris', 'Pris kr/kg', 0.01],
 ];
 let sisteFordeling = null;
@@ -1752,6 +1770,9 @@ const NORM_STANDARD = {
   fvKraft: 0.22,   // fyllverdi kraftfôr (NorFor)
   fvGrov: 0.50,    // fyllverdi grovfôr når prøven mangler den (vanlig 0,45–0,60)
   pbvMaks: 30,     // g PBV per kg TS – mer regnes som proteinoverskudd
+  // Mineraler, g per kg TS i rasjonen ved 10 → 40 kg EKM. Satt så de gir omtrent NorFor-normen per dag ved 30 kg EKM
+  // (ca. 75 g Ca, 42 g P, 21 g Na ved ~21 kg TS) og ligger innenfor Tines intervaller (Ca 2,8–5,8, P 2,2–3,9, Mg 2,0, K 6,0 g/kg TS).
+  caLav: 2.8, caHøy: 4.0, pLav: 1.8, pHøy: 2.2, mg: 2.0, na: 1.0, kal: 6.0,
 };
 const NORM = { ...NORM_STANDARD };
 // Lagres sammen med lageret (synkroniseres) under en egen nøkkel
@@ -1776,7 +1797,7 @@ document.querySelectorAll('[id^="y-"]').forEach(el => el.addEventListener('input
   r.ytelse = { ...(r.ytelse || {}), [el.id.slice(2)]: el.value };
   if (el.id === 'y-fordeling') visFordelingFelt();
   if (el.id === 'y-aar' || el.id === 'y-sin') { brukÅrsavdrått(r); visÅrsavdrått(); }
-  lagre(); beregnKraft(); visKostnad(); visRobot();
+  lagre(); beregnKraft(); visKostnad(); visRobot(); beregnMineraler();
 }));
 
 let sisteRobot = null;
@@ -2254,16 +2275,109 @@ function slettResept() {
 $('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
-  if (e.target.closest('#lagerTabell, #synk, #grovfor, #kraftfor, #forslag, #kostnad') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
+  if (e.target.closest('#lagerTabell, #synk, #grovfor, #kraftfor, #forslag, #kostnad, #mineraler') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
   beregn();
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
+// ---------- Mineraler ----------
+// Behov per ku per dag = norm (g per kg TS, øker med ytelsen) × TS-opptak. Normen for Ca og P øker med ytelsen
+// (lineært fra 10 til 40 kg EKM). Tilførsel fra grovfôr (prøvene), kraftfôr (hvis mineraler er lagt inn fra deklarasjonen)
+// og mineralblandingen i resepten.
+const MINERALER = [
+  { k: 'ca', navn: 'Kalsium (Ca)', lav: 'caLav', høy: 'caHøy' },
+  { k: 'p',  navn: 'Fosfor (P)',   lav: 'pLav',  høy: 'pHøy' },
+  { k: 'mg', navn: 'Magnesium (Mg)', lav: 'mg', høy: 'mg' },
+  { k: 'na', navn: 'Natrium (Na)', lav: 'na', høy: 'na' },
+  { k: 'kalium', navn: 'Kalium (K)', lav: 'kal', høy: 'kal', prøvefelt: 'kk' },
+];
+const erMineralIng = i => /mineral|premiks/i.test(i.navn);
+function beregnMineraler() {
+  const ut = $('minRes'); if (!ut) return;
+  const r = data.resepter[aktiv], yt = r.ytelse || {};
+  const melk = tall(yt.melk), fett = tall(yt.fett) || 4.2, prot = tall(yt.prot) || 3.4;
+  if (!(melk > 0)) { ut.innerHTML = '<p class="hint">Legg inn ønsket ytelse eller årsavdrått i steg 2.</p>'; return; }
+  const felt = m => m.prøvefelt || m.k;
+  const tilførsel = Object.fromEntries(MINERALER.map(m => [m.k, { grov: 0, kraft: 0, min: 0 }]));
+  let ts = 0; const utenAnalyse = [], kraftUten = new Set(); let minIng = null;
+  const leggTil = (p, kgTs, kilde, navn) => {
+    for (const m of MINERALER) {
+      const v = String(p?.[felt(m)] ?? '').trim();
+      if (v === '') { if (m.k !== 'kalium') { if (kilde === 'kraft') kraftUten.add(navn); else if (kilde === 'grov') utenAnalyse.push(navn); } continue; }
+      tilførsel[m.k][kilde] += kgTs * tall(v);
+    }
+  };
+  for (const i of r.ingredienser) {
+    if (!(tall(i.kg) > 0)) continue;
+    if (erMineralIng(i)) { minIng = i; continue; }
+    const p = prøveFor(i.navn), kgTs = tall(i.kg) * (tall(i.ts) || tall(p?.ts)) / 100;
+    ts += kgTs;
+    if (!p) { if (kgTs >= 0.5) utenAnalyse.push(i.navn); continue; }
+    leggTil(p, kgTs, p.type === 'kraft' ? 'kraft' : 'grov', i.navn);
+  }
+  // Kraftfôr i roboten ved ønsket ytelse
+  if (sisteRobot && sisteRobot.kg > 0) {
+    const rp = sisteRobot.prøve, kgTs = sisteRobot.kg * tall(rp.ts) / 100;
+    ts += kgTs; leggTil(rp, kgTs, 'kraft', `${rp.navn} (robot)`);
+  }
+  // Mineralblandingen i resepten (innhold i % fra sekken)
+  const pst = { ca: tall(yt.minCa), p: tall(yt.minP), mg: tall(yt.minMg), na: tall(yt.minNa), kalium: 0 };
+  const harPst = Object.values(pst).some(v => v > 0);
+  if (minIng && harPst) for (const m of MINERALER) tilførsel[m.k].min = tall(minIng.kg) * 1000 * pst[m.k] / 100;
+  if (!(ts > 0)) { ut.innerHTML = '<p class="hint">Resepten mangler TS % – legg inn TS på fôrmidlene.</p>'; return; }
+  const f = Math.min(1, Math.max(0, (ekm(melk, fett, prot) - 10) / 30));
+  const behov = m => (NORM[m.lav] + f * (NORM[m.høy] - NORM[m.lav])) * ts;
+  // Forslag: mengde mineralblanding som dekker det som mangler (det mineralet som krever mest bestemmer)
+  const uten = m => tilførsel[m.k].grov + tilførsel[m.k].kraft;
+  let forslagKg = null, styrer = null;
+  if (harPst) {
+    let g = 0;
+    for (const m of MINERALER) if (pst[m.k] > 0) {
+      const mangler = behov(m) - uten(m);
+      if (mangler > 0 && mangler / (pst[m.k] / 100) > g) { g = mangler / (pst[m.k] / 100); styrer = m.navn; }
+    }
+    forslagKg = Math.round(g / 10) / 100;   // kg, to desimaler
+  }
+  const medForslag = m => uten(m) + (forslagKg != null ? forslagKg * 1000 * pst[m.k] / 100 : tilførsel[m.k].min);
+  const naMangler = forslagKg != null ? behov(MINERALER[3]) - medForslag(MINERALER[3]) : behov(MINERALER[3]) - uten(MINERALER[3]) - tilførsel.na.min;
+  const saltG = naMangler > 0.5 ? naMangler / 0.393 : 0;   // NaCl: 39,3 % Na
+  const status = (sum, b) => sum >= b * 0.95 ? '<span style="color:var(--grønn)">✓</span>' : sum >= b * 0.85 ? '<span class="varsel">litt lavt</span>' : '<span class="varsel">mangler</span>';
+  let h = `<table><thead><tr><th>Mineral (g/ku/dag)</th><th class="tall">Behov</th><th class="tall">Grovfôr</th><th class="tall">Kraftfôr</th>
+      <th class="tall">Mineral${minIng ? ' nå' : ''}</th><th class="tall">Sum nå</th><th></th></tr></thead><tbody>` +
+    MINERALER.map(m => { const t = tilførsel[m.k], sum = t.grov + t.kraft + t.min, b = behov(m);
+      return `<tr><td>${m.navn}</td><td class="tall">${fmt(b, 0)}</td><td class="tall">${fmt(t.grov, 0)}</td><td class="tall">${fmt(t.kraft, 0)}</td>
+        <td class="tall">${minIng && harPst ? fmt(t.min, 0) : '–'}</td><td class="tall"><b>${fmt(sum, 0)}</b></td><td>${status(sum, b)}</td></tr>`; }).join('') +
+    `</tbody></table>`;
+  const ca = tilførsel.ca, p = tilførsel.p, caP = (ca.grov + ca.kraft + ca.min) / Math.max(1e-9, p.grov + p.kraft + p.min);
+  h += `<p class="hint">TS-opptak ${fmt(ts, 1)} kg (blandingen${sisteRobot?.kg > 0 ? ' + robot' : ''}), ${fmt(melk, 1)} kg melk. Ca:P-forhold ${fmt(caP, 1)} : 1.</p>`;
+  if (forslagKg != null) {
+    h += `<p class="plan">Mineralblanding: <b>${fmt(forslagKg * 1000, 0)} g per ku per dag</b>${minIng ? ` (nå ${fmt(tall(minIng.kg) * 1000, 0)} g «${esc(minIng.navn)}»)` : ''}
+${forslagKg > 0 && styrer ? ` – bestemt av ${esc(styrer)}` : ''}.${saltG > 0 ? ` Natrium dekkes ikke helt: legg i tillegg til ca. <b>${fmt(saltG, 0)} g salt (NaCl)</b> per ku, eller gi saltslikkestein.` : ''}</p>`;
+    if (forslagKg === 0) h += '<p class="hint">Grovfôr og kraftfôr dekker behovet – det trengs ikke mineralblanding for disse mineralene.</p>';
+  } else h += `<p class="hint">Legg inn innholdet i mineralblandingen (% Ca, P, Mg, Na fra sekken) over, så regner appen ut hvor mange gram som trengs.${saltG > 0 ? ` Natrium mangler ca. ${fmt(naMangler, 0)} g = ${fmt(saltG, 0)} g salt.` : ''}</p>`;
+  const varsel = [];
+  if (kraftUten.size) varsel.push(`Kraftfôret (${[...kraftUten].join(', ')}) mangler mineralinnhold og er regnet som 0. Formel-kraftfôr er tilsatt mineraler – legg inn Ca, P, Mg og Na fra deklarasjonen på kraftfôrprøven i steg 1, ellers blir behovet for mineralblanding overdrevet.`);
+  const ua = [...new Set(utenAnalyse)];
+  if (ua.length) varsel.push(`Mangler mineralanalyse: ${ua.join(', ')} – hent PDF-en på nytt med «Oppdater», eller fyll inn.`);
+  if (!minIng && forslagKg > 0) varsel.push('Resepten har ikke et fôrmiddel som heter «Mineraler» – legg det til under Ingredienser, så kan forslaget brukes.');
+  ut.innerHTML = varsel.map(v => `<p class="varsel">${esc(v)}</p>`).join('') + h;
+  sisteMineral = minIng && forslagKg != null ? { navn: minIng.navn, kg: forslagKg } : null;
+  $('brukMineral').hidden = !sisteMineral; if (sisteMineral) $('brukMineral').textContent = `Bruk ${fmt(forslagKg * 1000, 0)} g mineralblanding i resepten`;
+}
+let sisteMineral = null;
+$('brukMineral').onclick = () => {
+  if (!sisteMineral) return;
+  const i = data.resepter[aktiv].ingredienser.find(x => x.navn === sisteMineral.navn);
+  if (i) { i.kg = String(sisteMineral.kg); lagre(); lastInn(); kortMelding('minMelding', `«${sisteMineral.navn}» er satt til ${fmt(sisteMineral.kg * 1000, 0)} g per ku.`, 6000); }
+};
+
 // ---------- Normer ----------
 const NORM_TEKST = {
   nelVedl: ['Energi vedlikehold (MJ NEL per kg^0,75)', 0.01], nelEkm: ['Energi per kg EKM (MJ NEL)', 0.01],
   aatVedl: ['AAT vedlikehold (g per kg^0,75)', 0.05], aatEkm: ['AAT per kg EKM (g)', 1],
   aatTol: ['Godta AAT ned til (andel av behov)', 0.01], fvKraft: ['Fyllverdi kraftfôr', 0.01],
   fvGrov: ['Fyllverdi grovfôr når prøven mangler den', 0.01], pbvMaks: ['Maks PBV (g per kg TS)', 1],
+  caLav: ['Ca lav ytelse (g/kg TS)', 0.1], caHøy: ['Ca høy ytelse (g/kg TS)', 0.1], pLav: ['P lav ytelse (g/kg TS)', 0.1],
+  pHøy: ['P høy ytelse (g/kg TS)', 0.1], mg: ['Mg (g/kg TS)', 0.1], na: ['Na (g/kg TS)', 0.1], kal: ['K (g/kg TS)', 0.1],
 };
 function visNormer() {
   const ut = $('normFelt'); if (!ut) return;

@@ -47,6 +47,12 @@
     pbv: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('PBV')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: -80, max: 150 },
     ndf: { re: /(?<![A-Za-zÆØÅæøå/])NDF(?![A-Za-zÆØÅæøå])/g, min: 250, max: 800 },
     fv:  { re: new RegExp(`${løs('fylleverdi')}|${løs('fyllverdi')}|${løs('fyldeværdi')}`, 'gi'), min: 0.3, max: 0.8 },
+    // Mineraler (g/kg TS) – OfotLab skriver «Ca: 2,9 g/kg ts», andre «Kalsium»
+    ca:  { re: /(?<![A-Za-zÆØÅæøå])(?:Ca(?=\s*:)|kalsium|calcium)/gi, min: 0.5, max: 20 },
+    p:   { re: /(?<![A-Za-zÆØÅæøå])(?:P(?=\s*:)|fosfor|phosphorus)/g, min: 0.5, max: 12 },
+    mg:  { re: /(?<![A-Za-zÆØÅæøå])(?:Mg(?=\s*:)|magnesium)/gi, min: 0.3, max: 10 },
+    na:  { re: /(?<![A-Za-zÆØÅæøå])(?:Na(?=\s*:)|natrium|sodium)/gi, min: 0, max: 10 },
+    kk:  { re: /(?<![A-Za-zÆØÅæøå])(?:K(?=\s*:)|kalium|potassium)/g, min: 3, max: 50 },
     // Råprotein, men ikke «Løselig råprotein»
     rp:  { re: new RegExp(`(?<!løselig\\s|loselig\\s)(?<![A-Za-zÆØÅæøå])(?:${løs('råprotein')}|${løs('raprotein')}|${løs('crude protein')})`, 'gi'), min: 50, max: 350 },
     ts:  { re: new RegExp(`${løs('tørrstoff')}|${løs('torrstoff')}|^\\s*TS(?![A-Za-zÆØÅæøå])`, 'gi'), min: 12, max: 96 },
@@ -130,7 +136,7 @@
   window.tolkGrovforanalyse = tolk;   // brukes i test
 
   // ---------- Visning ----------
-  const FELT = [['navn', 'Prøve'], ['ts', 'TS %'], ['nel', 'NEL20 MJ'], ['aat', 'AAT20 g'], ['pbv', 'PBV20 g'], ['rp', 'Råprotein g'], ['ndf', 'NDF g'], ['fv', 'Fyllverdi']];
+  const FELT = [['navn', 'Prøve'], ['ts', 'TS %'], ['nel', 'NEL20 MJ'], ['aat', 'AAT20 g'], ['pbv', 'PBV20 g'], ['rp', 'Råprotein g'], ['ndf', 'NDF g'], ['fv', 'Fyllverdi'], ['ca', 'Ca g'], ['p', 'P g'], ['mg', 'Mg g'], ['na', 'Na g'], ['kk', 'K g']];
   let funnet = [];
   let lestTekst = '';
 
