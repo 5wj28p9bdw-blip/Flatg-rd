@@ -145,7 +145,13 @@
       Min/maks % (av grovfôr-TS) er valgfritt – f.eks. minst 30 % av en prøve som må brukes opp.
       Grovfôr uten prøve (f.eks. høy) regnes ikke med i fordelingen.</p>
     <div id="proveListe"></div>
-    <div class="knapper"><button class="sek" id="nyProve">＋ Legg til prøve</button></div>
+    <div class="knapper">
+      <button class="sek" id="nyProve">＋ Legg til prøve</button>
+      <button class="sek" id="pdfKnapp">📄 Hent prøver fra PDF</button>
+      <input type="file" id="pdfFil" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+    <p class="hint" id="pdfMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+    <div id="pdfForhand"></div>
     <h3>Mål for grovfôrdelen</h3>
     <div class="rad">
       <div><label for="gm-kgTs">Grovfôr per dyr (kg TS/dag)</label><input id="gm-kgTs" type="number" min="0" step="0.1" inputmode="decimal"></div>
@@ -316,7 +322,7 @@
 </main>
 
 <script>
-const VERSJON = '11 (29.11.2026)';
+const VERSJON = '12 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1324,6 +1330,7 @@ async function oppdaterApp() {
   location.reload();
 }
 </script>
+<script src="pdfimport.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>

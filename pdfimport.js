@@ -1,0 +1,184 @@
+// Leser grovfôranalyser fra PDF og foreslår prøver (TS %, NEL20, AAT20, PBV20, NDF).
+// PDF-en leses i nettleseren på enheten – ingenting sendes noe sted.
+// Bruker globale funksjoner/variabler fra index.html (data, lagre, visProver, visKraftValg, beregnFordeling, esc, fmt, tall).
+{
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  let pdfjsLastet = null;
+  function lastPdfjs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfjsLastet) pdfjsLastet = new Promise((ok, feil) => {
+      const s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+      s.onerror = () => { pdfjsLastet = null; feil(new Error('Kunne ikke laste PDF-leseren. Første gang trengs nett.')); };
+      document.head.appendChild(s);
+    });
+    return pdfjsLastet;
+  }
+
+  // Tekst fra PDF, linje for linje (tekstbiter med samme høyde på siden blir én linje)
+  async function lesPdfLinjer(fil) {
+    const lib = await lastPdfjs();
+    const pdf = await lib.getDocument({ data: new Uint8Array(await fil.arrayBuffer()) }).promise;
+    const linjer = [];
+    for (let s = 1; s <= pdf.numPages; s++) {
+      const innhold = await (await pdf.getPage(s)).getTextContent();
+      const rader = [];
+      for (const it of innhold.items) {
+        if (!it.str || !it.str.trim()) continue;
+        const y = it.transform[5], x = it.transform[4];
+        let rad = rader.find(r => Math.abs(r.y - y) < 3);
+        if (!rad) rader.push(rad = { y, biter: [] });
+        rad.biter.push({ x, t: it.str });
+      }
+      rader.sort((a, b) => b.y - a.y);
+      for (const r of rader) linjer.push(r.biter.sort((a, b) => a.x - b.x).map(b => b.t.trim()).join(' ').replace(/\s+/g, ' '));
+    }
+    return linjer;
+  }
+
+  // ---------- Tolking ----------
+  const PARAMS = {
+    nel: { re: /\bNEL\b|netto\s*energi/i, min: 3.5, max: 8.5 },
+    aat: { re: /\bAAT\b/i, min: 40, max: 140 },
+    pbv: { re: /\bPBV\b/i, min: -80, max: 150 },
+    ndf: { re: /\bNDF\b/i, ikke: /\b(i|d)NDF\b|ufordøy|fordøyelig|fordøybar|NDF\s*-?\s*f/i, min: 250, max: 800 },
+    ts:  { re: /t(ø|o|oe)rrstoff|^\s*TS\b/i, ikke: /\b(NEL|AAT|PBV|NDF)\b|protein|aske|sukker|stivelse|fett|per\s*kg/i, min: 12, max: 96 },
+  };
+  const NAVN = /^(?:kundens\s+)?(?:prøve\s*(?:merking|merket|navn|id|nr\.?|beskrivelse)?|merking|prøvebeskrivelse|beskrivelse|fôrslag|fôrtype|fôrmiddel)\s*[:.\-]\s*(.+)$/i;
+
+  const tilTall = s => parseFloat(s.replace(',', '.').replace(/^−/, '-'));
+  function tallILinje(linje) {
+    // Fjern «20» i NEL20/AAT20/PBV20 og eksponenter, så de ikke leses som verdier
+    const ren = linje.replace(/\b(NEL|AAT|PBV)\s*20\b/gi, '$1').replace(/\^?0[,.]75/g, '');
+    const m = ren.match(/[-−]?\d+(?:[.,]\d+)?/g) || [];
+    const første = ren.search(/[-−]?\d/);
+    return { etikett: første < 0 ? ren : ren.slice(0, første), tall: m.map(tilTall) };
+  }
+  function justerEnhet(p, v, etikett) {
+    if (p === 'ts' && /g\s*\/\s*kg/i.test(etikett) && v >= 120 && v <= 960) return v / 10;   // TS oppgitt i g/kg
+    if (p === 'ndf' && /%/.test(etikett) && v >= 25 && v <= 80) return v * 10;               // NDF i % av TS
+    return v;
+  }
+  const iOmråde = (p, v) => v >= PARAMS[p].min && v <= PARAMS[p].max;
+
+  function tolk(linjer) {
+    const blokker = [];
+    let cur = { rå: {} };
+    const ny = () => { if (Object.keys(cur.rå).length) blokker.push(cur); cur = { rå: {} }; };
+    for (const linje of linjer) {
+      const n = linje.match(NAVN);
+      if (n && !/\b(NEL|AAT|PBV|NDF)\b/i.test(linje)) {
+        if (cur.navn && Object.keys(cur.rå).length) ny();
+        cur.navn = n[1].trim().slice(0, 40);
+        continue;
+      }
+      const { etikett, tall } = tallILinje(linje);
+      if (!tall.length) continue;
+      const p = Object.keys(PARAMS).find(k => PARAMS[k].re.test(etikett) && !(PARAMS[k].ikke && PARAMS[k].ikke.test(etikett)));
+      if (!p) continue;
+      if (cur.rå[p]) ny();   // samme verdi igjen = neste prøve
+      cur.rå[p] = tall.map(v => justerEnhet(p, v, etikett));
+    }
+    ny();
+
+    const prøver = [];
+    for (const b of blokker) {
+      if (!b.rå.nel && !b.rå.ts) continue;
+      // NEL avgjør hvilke kolonner som er «per kg TS» (verdier i fôret er lavere og faller utenfor området).
+      const nelIdx = (b.rå.nel || []).map((v, i) => iOmråde('nel', v) ? i : -1).filter(i => i >= 0);
+      const kolonner = {};
+      for (const [p, rå] of Object.entries(b.rå)) {
+        let verdier;
+        if (b.rå.nel && rå.length === b.rå.nel.length && nelIdx.length) verdier = nelIdx.map(i => iOmråde(p, rå[i]) ? rå[i] : undefined);
+        else verdier = rå.filter(v => iOmråde(p, v));
+        kolonner[p] = verdier;
+      }
+      const antall = Math.max(1, ...Object.values(kolonner).map(v => v.length));
+      for (let i = 0; i < antall; i++) {
+        const pr = { navn: b.navn && antall === 1 ? b.navn : (b.navn ? `${b.navn} (${i + 1})` : '') };
+        for (const p of Object.keys(PARAMS)) if (kolonner[p]?.[i] != null) pr[p] = kolonner[p][i];
+        if (pr.nel != null || pr.ts != null) prøver.push(pr);
+      }
+    }
+    return prøver;
+  }
+  window.tolkGrovforanalyse = tolk;   // brukes i test
+
+  // ---------- Visning ----------
+  const FELT = [['navn', 'Prøve'], ['ts', 'TS %'], ['nel', 'NEL20 MJ'], ['aat', 'AAT20 g'], ['pbv', 'PBV20 g'], ['ndf', 'NDF g']];
+  let funnet = [];
+  let lestTekst = '';
+
+  function visForhånd() {
+    const ut = $('pdfForhand');
+    if (!funnet.length) { ut.innerHTML = ''; return; }
+    ut.innerHTML = `<div class="malboks" style="margin-top:12px">
+      <h3>Funnet i PDF – sjekk verdiene før du legger dem til</h3>
+      ${funnet.map((p, i) => `<div class="prove" data-i="${i}">
+        <div><label>Ta med</label><input type="checkbox" class="pf-med" ${p.med ? 'checked' : ''}></div>
+        ${FELT.map(([f, l]) => `<div class="${f === 'navn' ? 'bred' : ''}"><label>${l}</label>
+          <input data-f="${f}" ${f === 'navn' ? 'class="p-navn"' : 'type="number" step="any" inputmode="decimal"'} style="${p[f] == null || p[f] === '' ? 'border-color:var(--rød);background:#fff5f5' : ''}"></div>`).join('')}
+        <div class="bred hint">${esc(p.fil)}${FELT.slice(1).some(([f]) => p[f] == null) ? ' – rød ramme: fant ikke verdien, fyll inn selv' : ''}</div>
+      </div>`).join('')}
+      <div class="knapper"><button id="pdfLeggTil">Legg til valgte prøver</button><button class="sek" id="pdfAvbryt">Avbryt</button></div>
+      <details style="margin-top:10px"><summary class="hint">Leste appen feil? Se teksten den fant i PDF-en</summary>
+        <div class="knapper"><button class="sek liten" id="pdfKopier">📋 Kopier teksten</button></div>
+        <pre style="white-space:pre-wrap;font-size:.75rem;max-height:240px;overflow:auto;background:#fff;padding:8px;border-radius:6px"></pre>
+      </details></div>`;
+    ut.querySelector('pre').textContent = lestTekst;
+    ut.querySelectorAll('.prove').forEach(div => {
+      const p = funnet[+div.dataset.i];
+      div.querySelectorAll('[data-f]').forEach(el => {
+        el.value = p[el.dataset.f] ?? '';
+        el.addEventListener('input', () => { p[el.dataset.f] = el.value; el.style.borderColor = ''; el.style.background = ''; });
+      });
+      div.querySelector('.pf-med').onchange = e => { p.med = e.target.checked; };
+    });
+    $('pdfAvbryt').onclick = () => { funnet = []; visForhånd(); };
+    $('pdfKopier').onclick = () => navigator.clipboard.writeText(lestTekst).then(
+      () => { $('pdfKopier').textContent = '✓ Kopiert'; }, () => { $('pdfKopier').textContent = 'Kunne ikke kopiere'; });
+    $('pdfLeggTil').onclick = () => {
+      const valgt = funnet.filter(p => p.med);
+      for (const p of valgt) {
+        const ny = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'grov', ing: '', navn: String(p.navn || '').trim() };
+        for (const [f] of FELT.slice(1)) ny[f] = p[f] == null ? '' : String(p[f]);
+        data.prover.push(ny);
+      }
+      funnet = []; visForhånd();
+      lagre(); visProver(); visKraftValg(); beregnFordeling();
+      kortMelding('pdfMelding', valgt.length ? `La til ${valgt.length} prøve${valgt.length > 1 ? 'r' : ''}. Velg hvilket fôrmiddel hver prøve gjelder.` : 'Ingen prøver valgt.', 8000);
+    };
+  }
+
+  async function hentFraFiler(filer) {
+    $('pdfMelding').textContent = 'Leser PDF …';
+    funnet = []; lestTekst = '';
+    const feil = [];
+    for (const fil of filer) {
+      try {
+        const linjer = await lesPdfLinjer(fil);
+        lestTekst += (lestTekst ? '\n\n' : '') + `--- ${fil.name} ---\n` + linjer.join('\n');
+        if (!linjer.length) { feil.push(`${fil.name}: fant ingen tekst – PDF-en er trolig skannet som bilde. Legg inn verdiene for hånd.`); continue; }
+        const prøver = tolk(linjer);
+        if (!prøver.length) feil.push(`${fil.name}: fant ingen NEL20- eller TS-verdier.`);
+        const base = fil.name.replace(/\.pdf$/i, '');
+        prøver.forEach((p, i) => funnet.push({ ...p, navn: p.navn || (prøver.length > 1 ? `${base} (${i + 1})` : base), fil: fil.name, med: true }));
+      } catch (e) {
+        feil.push(`${fil.name}: ${e.message || e}`);
+      }
+    }
+    $('pdfMelding').innerHTML = feil.map(f => `<span class="varsel">${esc(f)}</span>`).join('<br>');
+    visForhånd();
+    if (!funnet.length && lestTekst) {   // vis likevel teksten, så den kan sendes for å forbedre lesingen
+      $('pdfForhand').innerHTML = `<details style="margin-top:10px" open><summary class="hint">Teksten appen fant i PDF-en</summary>
+        <div class="knapper"><button class="sek liten" id="pdfKopier">📋 Kopier teksten</button></div>
+        <pre style="white-space:pre-wrap;font-size:.75rem;max-height:240px;overflow:auto;background:#fff;padding:8px;border-radius:6px"></pre></details>`;
+      $('pdfForhand').querySelector('pre').textContent = lestTekst;
+      $('pdfKopier').onclick = () => navigator.clipboard.writeText(lestTekst).then(() => { $('pdfKopier').textContent = '✓ Kopiert'; }, () => {});
+    }
+  }
+
+  $('pdfKnapp').onclick = () => $('pdfFil').click();
+  $('pdfFil').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) hentFraFiler(f); };
+}
