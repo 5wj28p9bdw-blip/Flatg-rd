@@ -251,6 +251,7 @@
     <button class="sek" onclick="nyResept()">＋ Ny resept</button>
     <button class="sek" onclick="nyGruppeResept('sin')">＋ Ny resept for sinkyr</button>
     <button class="sek" onclick="nyGruppeResept('ung')">＋ Ny resept for ungdyr</button>
+    <button class="sek" onclick="nyGruppeResept('okse')">＋ Ny resept for okser</button>
     <button class="sek" id="slettKnapp" onclick="slettResept()">🗑 Slett resept</button>
   </div>
   <p class="hint" id="melding" aria-live="polite"></p>
@@ -283,7 +284,7 @@
   <h2><span class="nr">2</span> <span id="steg2Tittel">Kyrne</span></h2>
     <div class="rad" style="margin-bottom:10px">
       <div><label for="y-gruppe">Dyregruppe for denne resepten</label><select id="y-gruppe">
-        <option value="melk">Melkekyr</option><option value="sin">Sinkyr</option><option value="ung">Ungdyr (kalver og kviger)</option></select></div>
+        <option value="melk">Melkekyr</option><option value="sin">Sinkyr</option><option value="ung">Ungdyr (kalver og kviger)</option><option value="okse">Okser (til slakt)</option></select></div>
     </div>
   <p class="hint kun-melk" style="margin-top:0">Kraftfôret fordeles mellom blandingen og roboten – vanligst er ca. 70 % i roboten. Blandingen dekker da en grunnrasjon, og roboten gir resten etter ytelse.</p>
   <p class="hint kun-gruppe" style="margin-top:0" hidden>Alle får litt kraftfôr i blandingen – resten av kraftfôret gis på fôrbrettet.</p>
@@ -442,7 +443,7 @@
 </main>
 
 <script>
-const VERSJON = '41 (01.12.2026)';
+const VERSJON = '42 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1897,6 +1898,7 @@ const NORM_STANDARD = {
   pbvMaks: 30,     // g PBV per kg TS – mer regnes som proteinoverskudd
   sinNel: 61, sinTs: 11, sinRp: 120,   // sinku 650 kg (NorFor 2020, én gruppe): MJ NEL/dag, kg TS, min. råprotein g/kg TS
   ungTsPst: 2.2,   // TS-opptak ungdyr, % av levendevekt
+  okseTsPst: 2.2,  // TS-opptak okser, % av levendevekt
   minKraftBl: 0.5, // kg kraftfôr i blandingen minst (sinkyr/ungdyr)
   // Mineraler, g per kg TS i rasjonen ved 10 → 40 kg EKM. Satt så de gir omtrent NorFor-normen per dag ved 30 kg EKM
   // (ca. 75 g Ca, 42 g P, 21 g Na ved ~21 kg TS) og ligger innenfor Tines intervaller (Ca 2,8–5,8, P 2,2–3,9, Mg 2,0, K 6,0 g/kg TS).
@@ -2063,7 +2065,7 @@ function grunnFor(r, k1, k2, melk) {
 }
 
 // Høyeste andel kraftfôr av totalt TS-opptak (blanding + robot), som brøk. Standard 30 %.
-const maksKraft = r => { const v = tall(r?.ytelse?.maksKraft); return (v >= 10 && v <= 70 ? v : 30) / 100; };
+const maksKraft = r => { const v = tall(r?.ytelse?.maksKraft); return (v >= 10 && v <= 70 ? v : r?.gruppe === 'okse' ? 50 : 30) / 100; };
 const anslåOpptak = (vekt, ekmKg) => 0.02 * vekt + 0.3 * ekmKg;   // grovt anslag, kg TS/dag
 function beregnHelBlanding({ r, yt, k1, k2, melk, grunn }) {
   const ut = $('helBlanding'); sisteHel = null; $('brukHel').disabled = true; $('brukHel').hidden = true;
@@ -2415,7 +2417,7 @@ function nyGruppeResept(g) {
   // Ta med grovfôret fra resepten du står på (fôrmidler med grovfôrprøve), pluss ett kraftfôr og mineraler
   const grov = (kilde.ingredienser || []).filter(i => { const p = prøveFor(i.navn); return p ? p.type !== 'kraft' : !erKraftIng(i) && !erMineralIng(i); });
   const kraft = (kilde.ingredienser || []).find(erKraftIng);
-  const ny = { ...structuredClone(STANDARD), navn: g === 'sin' ? 'Sinkyr' : 'Ungdyr', gruppe: g, antallDyr: 10,
+  const ny = { ...structuredClone(STANDARD), navn: g === 'sin' ? 'Sinkyr' : g === 'okse' ? 'Okser' : 'Ungdyr', gruppe: g, antallDyr: 10,
     ingredienser: [...grov.map(i => ({ ...i })), ...(kraft ? [{ ...kraft, kg: '0.5' }] : []), { navn: 'Mineraler', kg: '0.1', ts: '95', enhet: 'kg', per: '' }],
     ytelse: { k1: kilde.ytelse?.k1, k2: kilde.ytelse?.k2 } };
   data.resepter.push(ny); aktiv = data.resepter.length - 1; lagre(); lastInn();
@@ -2537,7 +2539,11 @@ $('brukMineral').onclick = () => {
 // ---------- Dyregrupper: melkekyr, sinkyr, ungdyr ----------
 // Sinkyr: NorFor (2020), store raser, én gruppe: ca. 61 MJ NEL/dag, opptak ca. 11 kg TS, råprotein minst 120 g/kg TS.
 // Ungdyr (kalver/kviger): eldre norsk tabell (Buskap 2017), MJ NEL per dag etter vekt ved anbefalt tilvekst (770–900 g/dag).
-const GRUPPER = { melk: 'Melkekyr', sin: 'Sinkyr', ung: 'Ungdyr (kalver og kviger)' };
+const GRUPPER = { melk: 'Melkekyr', sin: 'Sinkyr', ung: 'Ungdyr (kalver og kviger)', okse: 'Okser (til slakt)' };
+// Okser (Geno «Fôring av okser til slakt»): ca. 6,5 FEm/dag ved 300 kg og 8,4 FEm ved 500 kg ved 900–1100 g tilvekst (NRF).
+// 1 FEm ≈ 6,9 MJ NEL. Punktene under 300 og over 500 kg er forlenget fra disse (anslag).
+const OKSE_ENERGI = [[100, 18], [200, 32], [300, 45], [400, 52], [500, 58], [600, 63], [700, 68]];   // kg → MJ NEL/dag
+const okseVektFraAlder = mnd => Math.round(40 + 1.0 * mnd * 30.4);   // NRF-okse: ~1 kg tilvekst/dag
 const gruppe = r => GRUPPER[r?.gruppe] ? r.gruppe : 'melk';
 const UNG_ENERGI = [[80, 14], [120, 20], [200, 30], [280, 40], [400, 50], [480, 58], [560, 70]];   // kg → MJ NEL/dag
 const interpoler = (tab, x) => {
@@ -2554,6 +2560,11 @@ function gruppeBehov(r) {
     const vekt = tall(yt.vekt) || 650;
     return { mj: NORM.sinNel * (vekt / 650) ** 0.75, ts: tall(yt.opptak) > 0 ? tall(yt.opptak) : NORM.sinTs * (vekt / 650),
       rpMin: NORM.sinRp, mjTett: 5.5, vekt, tekst: `sinku på ${fmt(vekt, 0)} kg` };
+  }
+  if (g === 'okse') {
+    const vekt = tall(yt.vekt) > 0 ? tall(yt.vekt) : tall(yt.alder) > 0 ? okseVektFraAlder(tall(yt.alder)) : 350;
+    return { mj: interpoler(OKSE_ENERGI, vekt), ts: tall(yt.opptak) > 0 ? tall(yt.opptak) : NORM.okseTsPst / 100 * vekt,
+      rpMin: null, mjTett: 6.5, vekt, tekst: `okse på ${fmt(vekt, 0)} kg${tall(yt.alder) > 0 ? ` (${fmt(tall(yt.alder), 0)} mnd)` : ''}` };
   }
   const vekt = tall(yt.vekt) > 0 ? tall(yt.vekt) : tall(yt.alder) > 0 ? ungVektFraAlder(tall(yt.alder)) : 250;
   return { mj: interpoler(UNG_ENERGI, vekt), ts: tall(yt.opptak) > 0 ? tall(yt.opptak) : NORM.ungTsPst / 100 * vekt,
@@ -2592,6 +2603,7 @@ function beregnGruppe(r, k1, k2) {
   const varsel = [];
   if (prosent > 115) varsel.push(gruppe(r) === 'sin'
     ? `Grovfôret gir ${fmt(prosent - 100, 0)} % mer energi enn sinkua trenger (${fmt(nelG, 2)} MJ per kg TS). Det kan gi for feite kyr og problemer ved kalving – bland inn halm eller grovfôr med lavere energi, og hold kraftfôret lavt.`
+    : gruppe(r) === 'okse' ? `Rasjonen gir ${fmt(prosent - 100, 0)} % mer energi enn behovet – du kan trolig senke kraftfôret uten å miste tilvekst.`
     : `Rasjonen gir ${fmt(prosent - 100, 0)} % mer energi enn behovet – fare for for høy tilvekst og feite kviger. Vurder grovfôr med lavere energi.`);
   if (prosent < 95) varsel.push(kappet
     ? `Rasjonen dekker bare ${fmt(prosent, 0)} % av energibehovet selv med kraftfôr opp til grensen (${fmt(maksKraft(r) * 100, 0)} % av TS). Kraftfôret har lite mer energi enn grovfôret – velg et kraftfôr med høyere NEL20, eller grovfôr med mer energi.`
@@ -2619,6 +2631,7 @@ function beregnGruppe(r, k1, k2) {
     </tbody></table>
     <p class="hint">Grovfôret er fordelt ${kildeAndel}. ${fmt(a * 100, 0)} % av kraftfôret på fôrbrettet, minst ${fmt(minKg, 1)} kg i blandingen.
       ${gruppe(r) === 'sin' ? 'Norm: NorFor 2020 (ca. 61 MJ NEL og 11 kg TS for store raser, råprotein minst 120 g/kg TS). De siste ca. 2 ukene før kalving trappes kraftfôret gradvis opp (Tine: ca. 2,6–2,8 kg).'
+        : gruppe(r) === 'okse' ? 'Norm: Geno (ca. 6,5 FEm ved 300 kg og 8,4 FEm ved 500 kg, 1 FEm ≈ 6,9 MJ NEL) ved 900–1100 g tilvekst for NRF. Grovfôr bør normalt gi 40–60 % av energien (Nortura). Vei oksene jevnlig og juster.'
         : 'Norm: eldre norsk tabell etter vekt ved anbefalt tilvekst 770–900 g/dag (Tine). Vei dyra eller bruk målebånd jevnlig og juster.'}
       Omtrentlig – sjekk med rådgiveren.</p>`;
   sisteHel = linjer;
@@ -2631,14 +2644,15 @@ function visGruppeFelt() {
   const r = data.resepter[aktiv], g = gruppe(r), melk = g === 'melk';
   $('y-gruppe').value = g;
   document.querySelectorAll('.kun-melk').forEach(el => el.hidden = !melk);
-  document.querySelectorAll('.kun-ung').forEach(el => el.hidden = g !== 'ung');
+  document.querySelectorAll('.kun-ung').forEach(el => el.hidden = g !== 'ung' && g !== 'okse');
   document.querySelectorAll('.kun-gruppe').forEach(el => el.hidden = melk);
   if (!melk) { $('feltRobotAndel').hidden = false; $('feltGrunn').hidden = true; } else visFordelingFelt();
-  $('steg2Tittel').textContent = melk ? 'Kyrne' : g === 'sin' ? 'Sinkyrne' : 'Ungdyra';
+  $('steg2Tittel').textContent = melk ? 'Kyrne' : g === 'sin' ? 'Sinkyrne' : g === 'okse' ? 'Oksene' : 'Ungdyra';
   $('y-robotAndel-etikett').textContent = melk ? 'Andel av kraftfôret i roboten (%)' : 'Andel av kraftfôret på fôrbrettet (%)';
   $('y-k2-etikett').textContent = melk ? 'Kraftfôr i roboten' : 'Kraftfôr på fôrbrettet';
-  $('y-vekt').placeholder = g === 'sin' ? '650' : g === 'ung' ? (tall(r.ytelse?.alder) > 0 ? String(ungVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 250') : '600';
+  $('y-vekt').placeholder = g === 'sin' ? '650' : g === 'okse' ? (tall(r.ytelse?.alder) > 0 ? String(okseVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 350') : g === 'ung' ? (tall(r.ytelse?.alder) > 0 ? String(ungVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 250') : '600';
   $('y-opptak').placeholder = melk ? $('y-opptak').placeholder : `anslag ${fmt(gruppeBehov(r).ts, 1)}`;
+  $('y-maksKraft').placeholder = g === 'okse' ? '50' : '30';
   $('minAnnen').hidden = melk;
 }
 
@@ -2649,7 +2663,7 @@ const NORM_TEKST = {
   aatTol: ['Godta AAT ned til (andel av behov)', 0.01], fvKraft: ['Fyllverdi kraftfôr', 0.01],
   fvGrov: ['Fyllverdi grovfôr når prøven mangler den', 0.01], pbvMaks: ['Maks PBV (g per kg TS)', 1],
   sinNel: ['Sinku: energi (MJ NEL/dag, 650 kg)', 1], sinTs: ['Sinku: TS-opptak (kg, 650 kg)', 0.5], sinRp: ['Sinku: råprotein minst (g/kg TS)', 5],
-  ungTsPst: ['Ungdyr: TS-opptak (% av vekt)', 0.1], minKraftBl: ['Kraftfôr i blandingen minst, sinkyr/ungdyr (kg)', 0.1],
+  ungTsPst: ['Ungdyr: TS-opptak (% av vekt)', 0.1], okseTsPst: ['Okser: TS-opptak (% av vekt)', 0.1], minKraftBl: ['Kraftfôr i blandingen minst, sinkyr/ungdyr (kg)', 0.1],
   caLav: ['Ca lav ytelse (g/kg TS)', 0.1], caHøy: ['Ca høy ytelse (g/kg TS)', 0.1], pLav: ['P lav ytelse (g/kg TS)', 0.1],
   pHøy: ['P høy ytelse (g/kg TS)', 0.1], mg: ['Mg (g/kg TS)', 0.1], na: ['Na (g/kg TS)', 0.1], kal: ['K (g/kg TS)', 0.1],
 };
