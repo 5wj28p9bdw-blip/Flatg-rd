@@ -283,6 +283,7 @@
       <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
       <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
       <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
+      <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="number" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
     </div>
   <div class="knapper"><button class="sek" id="finnKraft">🔍 Finn billigste kraftfôr</button><button class="sek" id="finnMaks">📈 Finn maks avdrått</button></div>
   <label class="valg"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
@@ -296,6 +297,7 @@
       <div><label for="gm-nel">NEL20 (MJ/kg TS)</label><input id="gm-nel" type="number" min="0" step="0.05" inputmode="decimal" placeholder="f.eks. 6,3"></div>
       <div><label for="gm-aat">AAT20 (g/kg TS)</label><input id="gm-aat" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 75"></div>
       <div><label for="gm-pbv">PBV20 (g/kg TS)</label><input id="gm-pbv" type="number" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
+      <div><label for="gm-rp">Råprotein (g/kg TS)</label><input id="gm-rp" type="number" min="0" step="1" inputmode="decimal" placeholder="f.eks. 160"></div>
       <div><label for="gm-ndf">NDF (g/kg TS)</label><input id="gm-ndf" type="number" min="0" step="5" inputmode="decimal" placeholder="f.eks. 500"></div>
     </div>
   </details>
@@ -380,7 +382,7 @@
 </main>
 
 <script>
-const VERSJON = '24 (30.11.2026)';
+const VERSJON = '25 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -518,9 +520,9 @@ function lastInn() {
   $('vannKg').value = v.kg ?? '';
   $('vannPlass').value = v.plass === 'forst' ? 'forst' : 'sist';
   const gm = r.grovMal || {};
-  for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
+  for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'rp', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   const yt = r.ytelse || {};
-  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak']) $('y-' + f).value = yt[f] ?? '';
+  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft']) $('y-' + f).value = yt[f] ?? '';
   visKraftValg();
   $('ingredienser').innerHTML = '';
   (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
@@ -1216,7 +1218,7 @@ function oppdaterPrøve(p, ny) {
   const koblet = p.ing || p.navn;          // behold koblingen selv om navnet endres
   if (!p.ing) p.ing = koblet;
   const endringer = [];
-  for (const f of ['ts', 'nel', 'aat', 'pbv', 'ndf']) if (ny[f] != null && ny[f] !== '') p[f] = String(ny[f]);
+  for (const f of ['ts', 'nel', 'aat', 'pbv', 'rp', 'ndf']) if (ny[f] != null && ny[f] !== '') p[f] = String(ny[f]);
   if (ny.navn) p.navn = String(ny.navn).trim();
   const nyTs = tall(p.ts);
   for (const r of data.resepter) for (const i of r.ingredienser || []) {
@@ -1236,57 +1238,61 @@ const PARAM = [
   { k: 'nel', navn: 'NEL20', enhet: 'MJ/kg TS', skala: 0.3, des: 2 },
   { k: 'aat', navn: 'AAT20', enhet: 'g/kg TS',  skala: 3,   des: 0 },
   { k: 'pbv', navn: 'PBV20', enhet: 'g/kg TS',  skala: 10,  des: 0 },
+  { k: 'rp',  navn: 'Råprotein', enhet: 'g/kg TS', skala: 10, des: 0 },
   { k: 'ndf', navn: 'NDF',   enhet: 'g/kg TS',  skala: 20,  des: 0 },
 ];
 // Kraftfôr fra Felleskjøpet (FKA) – verdier fra fôrtabellen brukeren sendte 30.11.2026.
-// TS i % (tabellen: g/kg), NEL20 MJ, AAT20/PBV20/NDF g – per kg TS. pris = kr per kg fôr (tabellens «Opt.pris» i øre/kg).
+// TS i % (tabellen: g/kg), NEL20 MJ, AAT20/PBV20/NDF/råprotein (rp) g – per kg TS. pris = kr per kg fôr (tabellens «Opt.pris» i øre/kg).
 const KILDE_FK = 'Felleskjøpets fôrtabell (sendt inn 30.11.2026)';
 const KRAFTKATALOG = {
-  'Formel Favør FKA': { ts: 88.7, nel: 6.67, aat: 112, pbv: 16, ndf: 203 , pris: 4.35 },
-  'Formel Elite Høg FKA': { ts: 88.8, nel: 7.05, aat: 118, pbv: 32, ndf: 203 , pris: 5.11 },
-  'Formel Elite Normal FKA': { ts: 89.6, nel: 7.01, aat: 119, pbv: 9, ndf: 202 , pris: 4.9 },
-  'Formel Elite Låg FKA': { ts: 89.3, nel: 7.02, aat: 121, pbv: -10, ndf: 213 , pris: 4.88 },
-  'Formel Premium Høg FKA': { ts: 89.5, nel: 7.09, aat: 127, pbv: 31, ndf: 190 , pris: 5.31 },
-  'Formel Premium Normal FKA': { ts: 89.3, nel: 7.23, aat: 129, pbv: 10, ndf: 172 , pris: 5.25 },
-  'Formel Premium Låg FKA': { ts: 89.2, nel: 7.18, aat: 128, pbv: -10, ndf: 179 , pris: 5.21 },
-  'Formel Optima FKA': { ts: 88.5, nel: 7.12, aat: 134, pbv: 17, ndf: 174 , pris: 5.51 },
-  'Formel Fullfôr FKA': { ts: 88.1, nel: 6.81, aat: 124, pbv: 10, ndf: 217 , pris: 4.72 },
-  'Formel Profet FKA': { ts: 89, nel: 6.74, aat: 117, pbv: 10, ndf: 252 , pris: 4.94 },
-  'Formel Solid Høg FKA': { ts: 89.2, nel: 6.95, aat: 123, pbv: 28, ndf: 196 , pris: 4.81 },
-  'Formel Solid Normal FKA': { ts: 89.4, nel: 6.56, aat: 129, pbv: 4, ndf: 179 , pris: 4.82 },
-  'Formel Solid Låg FKA': { ts: 89.8, nel: 7.18, aat: 127, pbv: -12, ndf: 181 , pris: 4.83 },
-  'Formel Biff 4+ FKA': { ts: 88.8, nel: 6.58, aat: 109, pbv: 11, ndf: 232 , pris: 4.47 },
-  'Formel Biff 2+ FKA': { ts: 88.4, nel: 6.59, aat: 107, pbv: 10, ndf: 197 , pris: 4.69 },
-  'Formel Biff 6+ FKA': { ts: 88.4, nel: 6.06, aat: 99, pbv: 17, ndf: 317 , pris: 4.31 },
-  'Formel Ammeku Konsentrat FKA': { ts: 90.9, nel: 5.89, aat: 115, pbv: 80, ndf: 218 , pris: 5.62 },
-  'Formel Kalv Vekst FKA': { ts: 88.4, nel: 6.4, aat: 109, pbv: 38, ndf: 289 , pris: 4.77 },
-  'Formel Kalv Premium FKA': { ts: 88, nel: 6.83, aat: 120, pbv: 49, ndf: 245 , pris: 5.59 },
-  'Formel Fiber Elite FKA': { ts: 88.2, nel: 6.76, aat: 116, pbv: 15, ndf: 272 , pris: 4.81 },
-  'Formel Fiber Grovfôrmangel FKA': { ts: 88.7, nel: 6.43, aat: 110, pbv: 14, ndf: 304 , pris: 4.64 },
-  'FK Byggpellets': { ts: 86.5, nel: 7.28, aat: 116, pbv: -46, ndf: 168 , pris: 3.98 },
-  'Formel Superkarbo FKA': { ts: 88.7, nel: 6.7, aat: 108, pbv: 1, ndf: 179 , pris: 4.54 },
-  'FK Betefôr FKA': { ts: 88.5, nel: 6.16, aat: 92, pbv: -49, ndf: 379 , pris: 3.88 },
-  'Formel Fiber Elite Trøndelag': { ts: 87.5, nel: 6.75, aat: 117, pbv: 13, ndf: 277 , pris: 4.87 },
-  'Formel Linnea Biff FKA': { ts: 88.3, nel: 6.79, aat: 108, pbv: 5, ndf: 204 , pris: 4.64 },
-  'Formel Linnea Mjølk FKA': { ts: 88.5, nel: 6.88, aat: 121, pbv: 2, ndf: 192 , pris: 4.72 },
-  'FK Biff Trøndelag FKA': { ts: 87.1, nel: 6.74, aat: 106, pbv: 16, ndf: 248 , pris: 4.25 },
-  'FK Kalv Blueprint': { ts: 88.1, nel: 7.07, aat: 123, pbv: 42, ndf: 204 , pris: 6.66 },
-  'FK Okse G': { ts: 88.1, nel: 6.51, aat: 124, pbv: 2, ndf: 268 , pris: 4.44 },
-  'Natura Mjølk Låg': { ts: 87.1, nel: 6.98, aat: 117, pbv: 6, ndf: 205 , pris: 6.84 },
-  'Natura Mjølk Normal': { ts: 87.6, nel: 7.1, aat: 123, pbv: 27, ndf: 195 , pris: 7.13 },
-  'Natura Drøv Karbo': { ts: 86.7, nel: 6.76, aat: 100, pbv: -35, ndf: 212 , pris: 6.88 },
-  'Natura Drøv Viola': { ts: 87.4, nel: 6.8, aat: 99, pbv: 21, ndf: 219 , pris: 6.88 },
-  'Natura Fiber': { ts: 89.8, nel: 5.79, aat: 96, pbv: -3, ndf: 381 , pris: 7.08 },
-  'Natura Protein': { ts: 90.4, nel: 8.22, aat: 174, pbv: 178, ndf: 157 , pris: 10.5 },
-  'Natura Drøv Start': { ts: 88.4, nel: 6.67, aat: 117, pbv: 47, ndf: 248 , pris: 6.34 },
-  'Natura Mjølk Høg': { ts: 88, nel: 7.15, aat: 127, pbv: 45, ndf: 195 , pris: 7.44 },
-  'FK Bygg pHro+ FKA': { ts: 81, nel: 6.95, aat: 105, pbv: 8, ndf: 239 , pris: 4.16 },
+  'Formel Favør FKA': { ts: 88.7, nel: 6.67, aat: 112, pbv: 16, ndf: 203, rp: 174 , pris: 4.35 },
+  'Formel Elite Høg FKA': { ts: 88.8, nel: 7.05, aat: 118, pbv: 32, ndf: 203, rp: 197 , pris: 5.11 },
+  'Formel Elite Normal FKA': { ts: 89.6, nel: 7.01, aat: 119, pbv: 9, ndf: 202, rp: 177 , pris: 4.9 },
+  'Formel Elite Låg FKA': { ts: 89.3, nel: 7.02, aat: 121, pbv: -10, ndf: 213, rp: 159 , pris: 4.88 },
+  'Formel Premium Høg FKA': { ts: 89.5, nel: 7.09, aat: 127, pbv: 31, ndf: 190, rp: 208 , pris: 5.31 },
+  'Formel Premium Normal FKA': { ts: 89.3, nel: 7.23, aat: 129, pbv: 10, ndf: 172, rp: 190 , pris: 5.25 },
+  'Formel Premium Låg FKA': { ts: 89.2, nel: 7.18, aat: 128, pbv: -10, ndf: 179, rp: 170 , pris: 5.21 },
+  'Formel Optima FKA': { ts: 88.5, nel: 7.12, aat: 134, pbv: 17, ndf: 174, rp: 206 , pris: 5.51 },
+  'Formel Fullfôr FKA': { ts: 88.1, nel: 6.81, aat: 124, pbv: 10, ndf: 217, rp: 185 , pris: 4.72 },
+  'Formel Profet FKA': { ts: 89, nel: 6.74, aat: 117, pbv: 10, ndf: 252, rp: 177 , pris: 4.94 },
+  'Formel Solid Høg FKA': { ts: 89.2, nel: 6.95, aat: 123, pbv: 28, ndf: 196, rp: 199 , pris: 4.81 },
+  'Formel Solid Normal FKA': { ts: 89.4, nel: 6.56, aat: 129, pbv: 4, ndf: 179, rp: 186 , pris: 4.82 },
+  'Formel Solid Låg FKA': { ts: 89.8, nel: 7.18, aat: 127, pbv: -12, ndf: 181, rp: 166 , pris: 4.83 },
+  'Formel Biff 4+ FKA': { ts: 88.8, nel: 6.58, aat: 109, pbv: 11, ndf: 232, rp: 165 , pris: 4.47 },
+  'Formel Biff 2+ FKA': { ts: 88.4, nel: 6.59, aat: 107, pbv: 10, ndf: 197, rp: 161 , pris: 4.69 },
+  'Formel Biff 6+ FKA': { ts: 88.4, nel: 6.06, aat: 99, pbv: 17, ndf: 317, rp: 159 , pris: 4.31 },
+  'Formel Ammeku Konsentrat FKA': { ts: 90.9, nel: 5.89, aat: 115, pbv: 80, ndf: 218, rp: 242 , pris: 5.62 },
+  'Formel Kalv Vekst FKA': { ts: 88.4, nel: 6.4, aat: 109, pbv: 38, ndf: 289, rp: 192 , pris: 4.77 },
+  'Formel Kalv Premium FKA': { ts: 88, nel: 6.83, aat: 120, pbv: 49, ndf: 245, rp: 216 , pris: 5.59 },
+  'Formel Fiber Elite FKA': { ts: 88.2, nel: 6.76, aat: 116, pbv: 15, ndf: 272, rp: 178 , pris: 4.81 },
+  'Formel Fiber Grovfôrmangel FKA': { ts: 88.7, nel: 6.43, aat: 110, pbv: 14, ndf: 304, rp: 171 , pris: 4.64 },
+  'FK Byggpellets': { ts: 86.5, nel: 7.28, aat: 116, pbv: -46, ndf: 168, rp: 118 , pris: 3.98 },
+  'Formel Superkarbo FKA': { ts: 88.7, nel: 6.7, aat: 108, pbv: 1, ndf: 179, rp: 153 , pris: 4.54 },
+  'FK Betefôr FKA': { ts: 88.5, nel: 6.16, aat: 92, pbv: -49, ndf: 379, rp: 93 , pris: 3.88 },
+  'Formel Fiber Elite Trøndelag': { ts: 87.5, nel: 6.75, aat: 117, pbv: 13, ndf: 277, rp: 178 , pris: 4.87 },
+  'Formel Linnea Biff FKA': { ts: 88.3, nel: 6.79, aat: 108, pbv: 5, ndf: 204, rp: 157 , pris: 4.64 },
+  'Formel Linnea Mjølk FKA': { ts: 88.5, nel: 6.88, aat: 121, pbv: 2, ndf: 192, rp: 173 , pris: 4.72 },
+  'FK Biff Trøndelag FKA': { ts: 87.1, nel: 6.74, aat: 106, pbv: 16, ndf: 248, rp: 167 , pris: 4.25 },
+  'FK Kalv Blueprint': { ts: 88.1, nel: 7.07, aat: 123, pbv: 42, ndf: 204, rp: 210 , pris: 6.66 },
+  'FK Okse G': { ts: 88.1, nel: 6.51, aat: 124, pbv: 2, ndf: 268, rp: 176 , pris: 4.44 },
+  'Natura Mjølk Låg': { ts: 87.1, nel: 6.98, aat: 117, pbv: 6, ndf: 205, rp: 167 , pris: 6.84 },
+  'Natura Mjølk Normal': { ts: 87.6, nel: 7.1, aat: 123, pbv: 27, ndf: 195, rp: 194 , pris: 7.13 },
+  'Natura Drøv Karbo': { ts: 86.7, nel: 6.76, aat: 100, pbv: -35, ndf: 212, rp: 106 , pris: 6.88 },
+  'Natura Drøv Viola': { ts: 87.4, nel: 6.8, aat: 99, pbv: 21, ndf: 219, rp: 166 , pris: 6.88 },
+  'Natura Fiber': { ts: 89.8, nel: 5.79, aat: 96, pbv: -3, ndf: 381, rp: 147 , pris: 7.08 },
+  'Natura Protein': { ts: 90.4, nel: 8.22, aat: 174, pbv: 178, ndf: 157, rp: 401 , pris: 10.5 },
+  'Natura Drøv Start': { ts: 88.4, nel: 6.67, aat: 117, pbv: 47, ndf: 248, rp: 209 , pris: 6.34 },
+  'Natura Mjølk Høg': { ts: 88, nel: 7.15, aat: 127, pbv: 45, ndf: 195, rp: 217 , pris: 7.44 },
+  'FK Bygg pHro+ FKA': { ts: 81, nel: 6.95, aat: 105, pbv: 8, ndf: 239, rp: 156 , pris: 4.16 },
 };
 for (const k of Object.values(KRAFTKATALOG)) k.kilde = KILDE_FK;
 const KRAFTNAVN = Object.keys(KRAFTKATALOG);
 // Kraftfôr lagt inn med de gamle Elite 80-tallene: bruk verdiene fra fôrtabellen
 function migrerKraft() {
   let endret = false;
+  for (const p of data.prover) if (p.type === 'kraft' && !String(p.rp ?? '').trim() && KRAFTKATALOG[String(p.navn).trim()]) {
+    p.rp = String(KRAFTKATALOG[String(p.navn).trim()].rp); endret = true;
+  }
   // Kraftfôr fra tabellen uten pris: hent prisen
   for (const p of data.prover) if (p.type === 'kraft' && !String(p.pris ?? '').trim() && KRAFTKATALOG[String(p.navn).trim()]) {
     p.pris = String(KRAFTKATALOG[String(p.navn).trim()].pris); endret = true;
@@ -1304,7 +1310,7 @@ function visKatalog() {
   const finnes = n => data.prover.some(p => p.type === 'kraft' && String(p.navn).trim().toLowerCase() === n.toLowerCase());
   $('katListe').innerHTML = Object.entries(KRAFTKATALOG).map(([n, k]) => `<label class="valg" style="margin:6px 0">
       <input type="checkbox" value="${esc(n)}" ${finnes(n) ? 'disabled checked' : ''}>
-      <span><b>${esc(n)}</b> <span class="hint">TS ${fmt(k.ts, 1)} % · NEL20 ${fmt(k.nel, 2)} · AAT20 ${k.aat} · PBV20 ${k.pbv} · ${fmt(k.pris, 2)} kr/kg${finnes(n) ? ' · finnes allerede' : ''}</span></span></label>`).join('');
+      <span><b>${esc(n)}</b> <span class="hint">TS ${fmt(k.ts, 1)} % · NEL20 ${fmt(k.nel, 2)} · AAT20 ${k.aat} · PBV20 ${k.pbv} · Råprotein ${k.rp} · ${fmt(k.pris, 2)} kr/kg${finnes(n) ? ' · finnes allerede' : ''}</span></span></label>`).join('');
   filtrerKatalog();
 }
 $('katKnapp').onclick = () => { const p = $('katPanel'); p.hidden = !p.hidden; if (!p.hidden) visKatalog(); };
@@ -1319,7 +1325,7 @@ $('katLeggTil').onclick = () => {
   for (const n of valgt) {
     const k = KRAFTKATALOG[n];
     data.prover.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'kraft', navn: n, ing: '',
-      ts: String(k.ts), nel: String(k.nel), aat: String(k.aat), pbv: String(k.pbv), ndf: String(k.ndf), pris: String(k.pris), kilde: k.kilde });
+      ts: String(k.ts), nel: String(k.nel), aat: String(k.aat), pbv: String(k.pbv), rp: String(k.rp), ndf: String(k.ndf), pris: String(k.pris), kilde: k.kilde });
   }
   $('katPanel').hidden = true;
   lagre(); visProver(); visKraftValg(); beregnFordeling();
@@ -1328,7 +1334,7 @@ $('katLeggTil').onclick = () => {
 $('fkProdukter').innerHTML = KRAFTNAVN.map(n => `<option value="${esc(n)}">${KRAFTKATALOG[n] ? 'med forslag til verdier' : 'fyll inn fra deklarasjonen'}</option>`).join('');
 
 const PRØVEFELT = [
-  ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1],
+  ['ts', 'TS %', 0.1], ['nel', 'NEL20 MJ', 0.01], ['aat', 'AAT20 g', 1], ['pbv', 'PBV20 g', 1], ['rp', 'Råprotein g', 1],
   ['ndf', 'NDF g', 1], ['min', 'Min %', 5], ['maks', 'Maks %', 5], ['pris', 'Pris kr/kg', 0.01],
 ];
 let sisteFordeling = null;
@@ -1369,7 +1375,7 @@ function visProver() {
       // Valgt et kraftfôr fra katalogen: bruk katalogens verdier (TS % beholdes)
       const kat = p.type === 'kraft' && el.dataset.f === 'navn' && KRAFTKATALOG[el.value.trim()];
       if (kat) {
-        for (const f of ['ts', 'nel', 'aat', 'pbv', 'ndf', 'pris']) {
+        for (const f of ['ts', 'nel', 'aat', 'pbv', 'rp', 'ndf', 'pris']) {
           p[f] = kat[f] == null ? '' : String(kat[f]); div.querySelector(`[data-f="${f}"]`).value = p[f];
         }
         p.kilde = kat.kilde;
@@ -1676,7 +1682,7 @@ function beregnKraft() {
   const pbvSum = pbvKjent && kv(k1, 'pbv') && kv(k2, 'pbv') ? pbv + k1Ts * tall(k1.pbv) + k2Ts * tall(k2.pbv) : null;
   const aatBehov = NORM.aatVedl * mv + NORM.aatEkm * ekm(melk, fett, prot);
   const andel = totTs > 0 ? kraftTs / totTs * 100 : 0;
-  if (andel > 50) varsel.push(`Kraftfôr utgjør ${fmt(andel, 0)} % av tørrstoffet – det er høyt. Vurder bedre grovfôr eller et lavere ytelsesmål.`);
+  if (andel > maksKraft(r) * 100) varsel.push(`Kraftfôr utgjør ${fmt(andel, 0)} % av tørrstoffet – over grensen på ${fmt(maksKraft(r) * 100, 0)} %. Vurder bedre grovfôr eller et lavere ytelsesmål.`);
   if (pbvSum != null && pbvSum < 0) varsel.push('PBV er negativ – rasjonen kan ha for lite nitrogen til vommikrobene.');
   if (aatSum != null && aatSum < aatBehov * 0.97) varsel.push('AAT ser ut til å være under behovet – vurder et kraftfôr med mer AAT.');
 
@@ -1714,6 +1720,8 @@ function grovAndeler(r, grov) {
   if (sum > 0) return { andel: nå.map(v => v / sum), kildeAndel: 'slik grovfôret er fordelt i resepten nå' };
   return { andel: grov.map(() => 1 / grov.length), kildeAndel: 'likt mellom prøvene (sett grovfôrmål for å styre det)' };
 }
+// Høyeste andel kraftfôr av totalt TS-opptak (blanding + robot), som brøk. Standard 30 %.
+const maksKraft = r => { const v = tall(r?.ytelse?.maksKraft); return (v >= 10 && v <= 70 ? v : 30) / 100; };
 const anslåOpptak = (vekt, ekmKg) => 0.02 * vekt + 0.3 * ekmKg;   // grovt anslag, kg TS/dag
 function beregnHelBlanding({ r, yt, k1, k2, melk, grunn, fett, prot, vekt, behov, melkFraNel }) {
   const ut = $('helBlanding'); sisteHel = null; $('brukHel').disabled = true; $('brukHel').hidden = true;
@@ -1744,7 +1752,7 @@ function beregnHelBlanding({ r, yt, k1, k2, melk, grunn, fett, prot, vekt, behov
     ut.innerHTML = '<p class="varsel">Blandingen kan ikke dekke grunnrasjonen ved dette opptaket – selv bare kraftfôr gir for lite energi. Øk opptaket eller senk grunnrasjonen.</p>'; return;
   }
   const kraftAndel = (k + robotTs) / T * 100;
-  if (kraftAndel > 50) varsel.push(`Kraftfôr blir ${fmt(kraftAndel, 0)} % av totalt TS – det er høyt. Vurder lavere ytelsesmål eller grovfôr med mer energi.`);
+  if (kraftAndel > maksKraft(r) * 100) varsel.push(`Kraftfôr blir ${fmt(kraftAndel, 0)} % av totalt TS – over grensen på ${fmt(maksKraft(r) * 100, 0)} %. Vurder lavere ytelsesmål eller grovfôr med mer energi.`);
   const grovUten = r.ingredienser.filter(i => tall(i.kg) * tall(i.ts) / 100 >= 0.5 && lagerNøkkel(i.navn) !== lagerNøkkel(k1.ing || k1.navn)
     && !data.prover.some(p => lagerNøkkel(p.ing || p.navn) === lagerNøkkel(i.navn)));
   if (grovUten.length) varsel.push(`${grovUten.map(i => i.navn).join(', ')} har ingen prøve og er ikke regnet med – fjern det fra resepten eller legg inn en prøve, ellers blir blandingen for stor.`);
@@ -1834,6 +1842,7 @@ function rasjonsModell(r) {
   const grovPriser = grov.map(p => { const navn = p.ing || p.navn, pr = prisPerKg(navn, finnIng(lagerNøkkel(navn)) || { ts: p.ts }); return pr ? pr.kr / (tall(p.ts) / 100) : null; });
   const grovPrisKjent = grovPriser.every(x => x != null);
   const grovKrTs = grovPrisKjent ? andel.reduce((s, a, i) => s + a * grovPriser[i], 0) : 0;
+  const grenseKraft = maksKraft(r);
   const mv = vekt ** 0.75, behov = m => NORM.nelVedl * mv + NORM.nelEkm * ekm(m, fett, prot);
   const T = melk => tall(yt.opptak) > 0 ? tall(yt.opptak) : anslåOpptak(vekt, ekm(melk, fett, prot));
   const aatBehov = melk => NORM.aatVedl * mv + NORM.aatEkm * ekm(melk, fett, prot);
@@ -1856,9 +1865,9 @@ function rasjonsModell(r) {
     if (aat != null && aat < aatB * 0.97) feil.push('for lite AAT');
     if (pbv != null && pbv < 0) feil.push('negativ PBV');
     if (pbv != null && pbv > PBV_MAKS * Tm) feil.push('for høy PBV');
-    if (andelKraft > 0.5) feil.push('over 50 % kraftfôr');
+    if (andelKraft > grenseKraft + 1e-9) feil.push(`over ${fmt(grenseKraft * 100, 0)} % kraftfôr`);
     // Hvor langt unna kravene (0 = oppfylt): brukes når ingen kombinasjon oppfyller alt
-    const avvik = (aat != null ? Math.max(0, (aatB * 0.97 - aat) / aatB) : 0) + Math.max(0, andelKraft - 0.5)
+    const avvik = (aat != null ? Math.max(0, (aatB * 0.97 - aat) / aatB) : 0) + Math.max(0, andelKraft - grenseKraft)
       + (pbv != null ? Math.max(0, -pbv) / (PBV_MAKS * Tm) + Math.max(0, pbv - PBV_MAKS * Tm) / (PBV_MAKS * Tm) : 0);
     return { k1, k2, k, g, robotTs, k1Kg, k2Kg, aat, pbv, andelKraft, kost, feil, avvik, T: Tm, melk };
   };
@@ -1903,7 +1912,7 @@ function finnBesteKraft() {
     ${nå ? `<tr><td colspan="5" class="hint" style="padding-top:10px">Ditt valg nå:</td></tr>${rad(nå, false)}` : ''}
     </tbody></table></div>
     <p class="hint">Krav: energi til ${fmt(melk, 0)} kg melk (blandingen dekker ${fmt(grunn, 0)} kg), AAT minst ca. ${fmt(aatBehov, 0)} g, PBV mellom 0 og ${fmt(PBV_MAKS * T, 0)} g (${PBV_MAKS} g/kg TS),
-      kraftfôr høyst 50 % av TS. TS-opptak ${fmt(T, 1)} kg. Prøvde ${C.length} kraftfôr (${C.length * C.length} kombinasjoner).
+      kraftfôr høyst ${fmt(maksKraft(r) * 100, 0)} % av TS. TS-opptak ${fmt(T, 1)} kg. Prøvde ${C.length} kraftfôr (${C.length * C.length} kombinasjoner).
       ${grovPrisKjent ? 'Kostnaden er grovfôr + kraftfôr per ku per dag.' : '<b>Grovfôret mangler pris</b>, så kostnaden er bare kraftfôret – legg inn grovfôrpris under Blanding → Fôrkostnad for en riktigere sammenligning.'}
       Prisene er tabellprisene fra Felleskjøpet. Trykk på nytt hvis du endrer noe.</p>
   </div>`;
@@ -1917,7 +1926,7 @@ function velgKraft(navn1, navn2) {
     if (!p && KRAFTKATALOG[navn]) {
       const k = KRAFTKATALOG[navn];
       p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: 'kraft', navn, ing: '', ts: String(k.ts), nel: String(k.nel),
-        aat: String(k.aat), pbv: String(k.pbv), ndf: String(k.ndf), pris: String(k.pris), kilde: k.kilde };
+        aat: String(k.aat), pbv: String(k.pbv), rp: String(k.rp), ndf: String(k.ndf), pris: String(k.pris), kilde: k.kilde };
       data.prover.push(p);
     }
     return p;
@@ -1933,7 +1942,7 @@ function velgKraft(navn1, navn2) {
   document.getElementById('forslag').scrollIntoView({ behavior: 'smooth' });
 }
 // ---------- Maks avdrått ----------
-// For hver kombinasjon: høyeste melkeytelse der rasjonen oppfyller kravene (energi, AAT, PBV, maks 50 % kraftfôr).
+// For hver kombinasjon: høyeste melkeytelse der rasjonen oppfyller kravene (energi, AAT, PBV, maks kraftfôrandel).
 // Blandingen dekker grunnrasjonen (eller alt, hvis den er satt høyere enn ytelsen); resten gis i roboten.
 function finnMaksAvdrått() {
   const ut = $('kraftValgRes'), r = data.resepter[aktiv], yt = r.ytelse || {};
@@ -1984,7 +1993,7 @@ function finnMaksAvdrått() {
       <td><button class="sek liten" data-maks="${esc(x.k > 0 ? x.k1.navn : '')}|${esc(x.k2.navn)}|${x.melk}">Bruk</button></td></tr>`).join('')}
     </tbody></table></div>
     <p class="hint">Avdråtten er det fôret gir energi og protein til ved TS-opptaket ${tall(yt.opptak) > 0 ? 'du har lagt inn' : '(anslag som øker med ytelsen)'} –
-      kyrnes eget potensial, laktasjonsstadium og hold avgjør om de faktisk melker så mye. Samme krav som over (AAT, PBV 0–${PBV_MAKS} g/kg TS, maks 50 % kraftfôr).
+      kyrnes eget potensial, laktasjonsstadium og hold avgjør om de faktisk melker så mye. Samme krav som over (AAT, PBV 0–${PBV_MAKS} g/kg TS, maks ${fmt(maksKraft(r) * 100, 0)} % kraftfôr).
       «Bruk» setter ytelsen og kraftfôrene i fôrplanen, så forslaget i steg 3 viser blandingen.</p>
   </div>`;
   ut.querySelectorAll('[data-maks]').forEach(b => b.onclick = () => {

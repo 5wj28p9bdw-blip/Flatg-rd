@@ -46,6 +46,8 @@
     aat: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('AAT')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: 40, max: 140 },
     pbv: { re: new RegExp(`(?<![A-Za-zÆØÅæøå])${løs('PBV')}${NORFOR}?(?![A-Za-zÆØÅæøå])`, 'gi'), min: -80, max: 150 },
     ndf: { re: /(?<![A-Za-zÆØÅæøå/])NDF(?![A-Za-zÆØÅæøå])/g, min: 250, max: 800 },
+    // Råprotein, men ikke «Løselig råprotein»
+    rp:  { re: new RegExp(`(?<!løselig\\s|loselig\\s)(?<![A-Za-zÆØÅæøå])(?:${løs('råprotein')}|${løs('raprotein')}|${løs('crude protein')})`, 'gi'), min: 50, max: 350 },
     ts:  { re: new RegExp(`${løs('tørrstoff')}|${løs('torrstoff')}|^\\s*TS(?![A-Za-zÆØÅæøå])`, 'gi'), min: 12, max: 96 },
   };
   const NAVN = /(?:prøvens\s+navn|prøve\s*navn|prøvenavn|prøvemerking|prøve\s*merking|kundens\s+merking|merking|prøve|prøvebeskrivelse|fôrslag)\s*:\s*(.+?)\s*$/i;
@@ -127,7 +129,7 @@
   window.tolkGrovforanalyse = tolk;   // brukes i test
 
   // ---------- Visning ----------
-  const FELT = [['navn', 'Prøve'], ['ts', 'TS %'], ['nel', 'NEL20 MJ'], ['aat', 'AAT20 g'], ['pbv', 'PBV20 g'], ['ndf', 'NDF g']];
+  const FELT = [['navn', 'Prøve'], ['ts', 'TS %'], ['nel', 'NEL20 MJ'], ['aat', 'AAT20 g'], ['pbv', 'PBV20 g'], ['rp', 'Råprotein g'], ['ndf', 'NDF g']];
   let funnet = [];
   let lestTekst = '';
 
