@@ -284,7 +284,7 @@
       <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
       <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
     </div>
-  <div class="knapper"><button class="sek" id="finnKraft">🔍 Finn billigste kraftfôr</button></div>
+  <div class="knapper"><button class="sek" id="finnKraft">🔍 Finn billigste kraftfôr</button><button class="sek" id="finnMaks">📈 Finn maks avdrått</button></div>
   <label class="valg"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
   <div id="kraftValgRes"></div>
   <details class="mer">
@@ -380,7 +380,7 @@
 </main>
 
 <script>
-const VERSJON = '23 (30.11.2026)';
+const VERSJON = '24 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1819,13 +1819,13 @@ function kraftKandidater() {
     .map(p => ({ navn: p.navn, ts: tall(p.ts), nel: tall(p.nel), aat: String(p.aat ?? '').trim() ? tall(p.aat) : null, pbv: String(p.pbv ?? '').trim() ? tall(p.pbv) : null, pris: tall(p.pris) }));
   return [...fraTabell, ...egne];
 }
-function finnBesteKraft() {
-  const ut = $('kraftValgRes'), r = data.resepter[aktiv], yt = r.ytelse || {};
-  const melk = tall(yt.melk), grunn = tall(yt.grunn);
+// Felles modell for hele rasjonen: grovfôr (fordelt som i forslaget) + kraftfôr i blandingen (k1) + kraftfôr i roboten (k2).
+// regn(k1, k2, melk, grunn) gir mengder, AAT, PBV, kraftfôrandel, kostnad og hvilke krav som ikke er oppfylt.
+function rasjonsModell(r) {
+  const yt = r.ytelse || {};
   const fett = tall(yt.fett) || 4.2, prot = tall(yt.prot) || 3.4, vekt = tall(yt.vekt) || 600;
-  if (!(melk > 0) || !(grunn > 0)) { ut.innerHTML = '<p class="varsel">Legg inn ønsket ytelse og hvor mye blandingen skal dekke først.</p>'; return; }
   const grov = data.prover.filter(p => p.type !== 'kraft' && tall(p.ts) > 0 && tall(p.nel) > 0);
-  if (!grov.length) { ut.innerHTML = '<p class="varsel">Legg inn grovfôrprøver med TS % og NEL20 i steg 1 først.</p>'; return; }
+  if (!grov.length) return { feil: 'Legg inn grovfôrprøver med TS % og NEL20 i steg 1 først.' };
   const { andel } = grovAndeler(r, grov);
   const harAlle = f => grov.every(p => String(p[f] ?? '').trim() !== '');
   const snitt = f => andel.reduce((s, a, i) => s + a * tall(grov[i][f]), 0);
@@ -1834,13 +1834,12 @@ function finnBesteKraft() {
   const grovPriser = grov.map(p => { const navn = p.ing || p.navn, pr = prisPerKg(navn, finnIng(lagerNøkkel(navn)) || { ts: p.ts }); return pr ? pr.kr / (tall(p.ts) / 100) : null; });
   const grovPrisKjent = grovPriser.every(x => x != null);
   const grovKrTs = grovPrisKjent ? andel.reduce((s, a, i) => s + a * grovPriser[i], 0) : 0;
-
   const mv = vekt ** 0.75, behov = m => NORM.nelVedl * mv + NORM.nelEkm * ekm(m, fett, prot);
-  const T = tall(yt.opptak) > 0 ? tall(yt.opptak) : anslåOpptak(vekt, ekm(melk, fett, prot));
-  const aatBehov = NORM.aatVedl * mv + NORM.aatEkm * ekm(melk, fett, prot);
-  const C = kraftKandidater();
-  const regn = (k1, k2) => {
-    const robotTs = Math.max(0, (behov(melk) - behov(grunn)) / k2.nel), blandTs = T - robotTs;
+  const T = melk => tall(yt.opptak) > 0 ? tall(yt.opptak) : anslåOpptak(vekt, ekm(melk, fett, prot));
+  const aatBehov = melk => NORM.aatVedl * mv + NORM.aatEkm * ekm(melk, fett, prot);
+  const regn = (k1, k2, melk, grunn) => {
+    const Tm = T(melk), aatB = aatBehov(melk);
+    const robotTs = Math.max(0, (behov(melk) - behov(grunn)) / k2.nel), blandTs = Tm - robotTs;
     if (!(blandTs > 0)) return null;
     let k;
     if (blandTs * nelG >= behov(grunn)) k = 0;                       // grovfôret dekker grunnrasjonen alene
@@ -1850,19 +1849,29 @@ function finnBesteKraft() {
     if (g < 0) return null;
     const aat = aatG != null && k1.aat != null && k2.aat != null ? g * aatG + k * k1.aat + robotTs * k2.aat : null;
     const pbv = pbvG != null && k1.pbv != null && k2.pbv != null ? g * pbvG + k * k1.pbv + robotTs * k2.pbv : null;
-    const andelKraft = (k + robotTs) / T;
+    const andelKraft = (k + robotTs) / Tm;
     const k1Kg = k / (k1.ts / 100), k2Kg = robotTs / (k2.ts / 100);
     const kost = g * grovKrTs + k1Kg * k1.pris + k2Kg * k2.pris;
     const feil = [];
-    if (aat != null && aat < aatBehov * 0.97) feil.push('for lite AAT');
+    if (aat != null && aat < aatB * 0.97) feil.push('for lite AAT');
     if (pbv != null && pbv < 0) feil.push('negativ PBV');
-    if (pbv != null && pbv > PBV_MAKS * T) feil.push('for høy PBV');
+    if (pbv != null && pbv > PBV_MAKS * Tm) feil.push('for høy PBV');
     if (andelKraft > 0.5) feil.push('over 50 % kraftfôr');
     // Hvor langt unna kravene (0 = oppfylt): brukes når ingen kombinasjon oppfyller alt
-    const avvik = (aat != null ? Math.max(0, (aatBehov * 0.97 - aat) / aatBehov) : 0) + Math.max(0, andelKraft - 0.5)
-      + (pbv != null ? Math.max(0, -pbv) / (PBV_MAKS * T) + Math.max(0, pbv - PBV_MAKS * T) / (PBV_MAKS * T) : 0);
-    return { k1, k2, k, g, robotTs, k1Kg, k2Kg, aat, pbv, andelKraft, kost, feil, avvik };
+    const avvik = (aat != null ? Math.max(0, (aatB * 0.97 - aat) / aatB) : 0) + Math.max(0, andelKraft - 0.5)
+      + (pbv != null ? Math.max(0, -pbv) / (PBV_MAKS * Tm) + Math.max(0, pbv - PBV_MAKS * Tm) / (PBV_MAKS * Tm) : 0);
+    return { k1, k2, k, g, robotTs, k1Kg, k2Kg, aat, pbv, andelKraft, kost, feil, avvik, T: Tm, melk };
   };
+  return { regn, C: kraftKandidater(), T, aatBehov, behov, grovPrisKjent, fett, prot };
+}
+function finnBesteKraft() {
+  const ut = $('kraftValgRes'), r = data.resepter[aktiv], yt = r.ytelse || {};
+  const melk = tall(yt.melk), grunn = tall(yt.grunn);
+  if (!(melk > 0) || !(grunn > 0)) { ut.innerHTML = '<p class="varsel">Legg inn ønsket ytelse og hvor mye blandingen skal dekke først.</p>'; return; }
+  const M = rasjonsModell(r);
+  if (M.feil) { ut.innerHTML = `<p class="varsel">${esc(M.feil)}</p>`; return; }
+  const { C, grovPrisKjent } = M, T = M.T(melk), aatBehov = M.aatBehov(melk);
+  const regn = (k1, k2) => M.regn(k1, k2, melk, grunn);
   const alle = [];
   const sett = new Set();
   for (const k1 of C) for (const k2 of C) {
@@ -1923,6 +1932,72 @@ function velgKraft(navn1, navn2) {
   $('kraftValgRes').innerHTML = `<p class="hint" style="color:var(--grønn);font-weight:600">✓ Valgt: ${esc(navn1 || '(ikke kraftfôr i blandingen)')} i blandingen og ${esc(navn2)} i roboten. Se forslaget i steg 3.</p>`;
   document.getElementById('forslag').scrollIntoView({ behavior: 'smooth' });
 }
+// ---------- Maks avdrått ----------
+// For hver kombinasjon: høyeste melkeytelse der rasjonen oppfyller kravene (energi, AAT, PBV, maks 50 % kraftfôr).
+// Blandingen dekker grunnrasjonen (eller alt, hvis den er satt høyere enn ytelsen); resten gis i roboten.
+function finnMaksAvdrått() {
+  const ut = $('kraftValgRes'), r = data.resepter[aktiv], yt = r.ytelse || {};
+  const M = rasjonsModell(r);
+  if (M.feil) { ut.innerHTML = `<p class="varsel">${esc(M.feil)}</p>`; return; }
+  const grunn = tall(yt.grunn);
+  const STEG = 0.25, MAKS = 70;
+  const resultat = [];
+  const sett = new Set();
+  for (const k1 of M.C) for (const k2 of M.C) {
+    if (!(grunn > 0) && k2 !== k1) continue;                 // uten robotdel: bare ett kraftfôr
+    let best = null;
+    for (let m = 5; m <= MAKS; m += STEG) {
+      const x = M.regn(k1, k2, m, grunn > 0 ? Math.min(grunn, m) : m);
+      if (x && !x.feil.length) best = x;
+    }
+    if (!best) continue;
+    const nøkkel = (best.k > 0 ? k1.navn : '–') + '|' + (best.robotTs > 0 ? k2.navn : '–');
+    if (sett.has(nøkkel)) continue; sett.add(nøkkel);
+    // Hva stopper videre økning?
+    const neste = M.regn(k1, k2, best.melk + STEG, grunn > 0 ? Math.min(grunn, best.melk + STEG) : best.melk + STEG);
+    best.grense = neste ? neste.feil.join(', ') || 'energi' : 'TS-opptaket';
+    resultat.push(best);
+  }
+  if (!resultat.length) { ut.innerHTML = '<p class="varsel">Fant ingen rasjon som oppfyller kravene. Sjekk prøvene og TS-opptaket.</p>'; return; }
+  resultat.sort((a, b) => b.melk - a.melk || a.kost / a.melk - b.kost / b.melk);
+  const topp = resultat[0], vis = resultat.slice(0, 6);
+  const dyr = tall(r.antallDyr), fersk = x => x.g + x.k + x.robotTs;
+  const ekmTopp = ekm(topp.melk, M.fett, M.prot);
+  ut.innerHTML = `<div class="malboks" style="margin-top:12px">
+    <h3>Høyeste avdrått med grovfôret ditt</h3>
+    ${tall(yt.opptak) > 0 ? '' : '<p class="varsel" style="margin-top:0">TS-opptaket er anslått og øker med ytelsen, så svaret kan bli for høyt – særlig med vått surfôr. Legg inn faktisk opptak i feltet over for et sikrere svar.</p>'}
+    <div class="info">
+      <div><small>Maks avdrått per ku</small><span class="stort">${fmt(topp.melk, 1)} kg/dag</span><small>EKM ${fmt(ekmTopp, 1)} kg</small></div>
+      ${dyr > 0 ? `<div><small>Besetningen (${fmt(dyr, 0)} dyr)</small><span class="stort">${fmt(topp.melk * dyr, 0)} kg/dag</span></div>` : ''}
+      <div><small>Per 305 dager (hvis snittet holdes)</small><span>${fmt(topp.melk * 305, 0)} kg per ku</span></div>
+      <div><small>Fôrkostnad</small><span>${fmt(topp.kost, 2)} kr/ku/dag</span><small>${fmt(topp.kost / topp.melk, 2)} kr per kg melk${M.grovPrisKjent ? '' : ' (uten grovfôr)'}</small></div>
+    </div>
+    <p class="plan">${topp.k > 0 ? `<b>${esc(topp.k1.navn)}</b> ${fmt(topp.k1Kg, 1)} kg i blandingen` : 'Ikke kraftfôr i blandingen'}${topp.robotTs > 0 ? ` + <b>${esc(topp.k2.navn)}</b> ${fmt(topp.k2Kg, 1)} kg i roboten` : ''}.
+      Kraftfôr ${fmt(topp.andelKraft * 100, 0)} % av ${fmt(topp.T, 1)} kg TS. AAT ${topp.aat == null ? '–' : fmt(topp.aat, 0) + ' g'}, PBV ${topp.pbv == null ? '–' : fmt(topp.pbv, 0) + ' g'}.<br>
+      Det som stopper mer melk: <b>${esc(topp.grense)}</b>.</p>
+    <div class="scroll"><table><thead><tr><th>Blandingen</th><th>Roboten</th><th class="tall">Maks kg melk</th><th class="tall">kr/kg melk</th><th></th></tr></thead><tbody>
+    ${vis.map(x => `<tr>
+      <td>${x.k > 0 ? `${esc(x.k1.navn)}<span class="lite">${fmt(x.k1Kg, 1)} kg</span>` : '<span class="hint">ikke nødvendig</span>'}</td>
+      <td>${x.robotTs > 0 ? `${esc(x.k2.navn)}<span class="lite">${fmt(x.k2Kg, 1)} kg</span>` : '<span class="hint">–</span>'}</td>
+      <td class="tall"><b>${fmt(x.melk, 1)}</b><span class="lite">grense: ${esc(x.grense)}</span></td>
+      <td class="tall">${fmt(x.kost / x.melk, 2)}</td>
+      <td><button class="sek liten" data-maks="${esc(x.k > 0 ? x.k1.navn : '')}|${esc(x.k2.navn)}|${x.melk}">Bruk</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint">Avdråtten er det fôret gir energi og protein til ved TS-opptaket ${tall(yt.opptak) > 0 ? 'du har lagt inn' : '(anslag som øker med ytelsen)'} –
+      kyrnes eget potensial, laktasjonsstadium og hold avgjør om de faktisk melker så mye. Samme krav som over (AAT, PBV 0–${PBV_MAKS} g/kg TS, maks 50 % kraftfôr).
+      «Bruk» setter ytelsen og kraftfôrene i fôrplanen, så forslaget i steg 3 viser blandingen.</p>
+  </div>`;
+  ut.querySelectorAll('[data-maks]').forEach(b => b.onclick = () => {
+    const [a, c, m] = b.dataset.maks.split('|');
+    const melk = Math.floor(tall(m) * 2) / 2;   // rund ned til nærmeste halve kg
+    r.ytelse = { ...(r.ytelse || {}), melk: String(melk) };
+    $('y-melk').value = melk;
+    velgKraft(a, c);
+    $('kraftValgRes').innerHTML = `<p class="hint" style="color:var(--grønn);font-weight:600">✓ Ønsket ytelse satt til ${fmt(melk, 1)} kg med ${esc(a || '(ikke kraftfôr i blandingen)')} i blandingen og ${esc(c)} i roboten. Se forslaget i steg 3.</p>`;
+  });
+}
+$('finnMaks').onclick = finnMaksAvdrått;
+
 $('finnKraft').onclick = finnBesteKraft;
 $('medEnkelt').onchange = () => { if ($('kraftValgRes').innerHTML) finnBesteKraft(); };
 
