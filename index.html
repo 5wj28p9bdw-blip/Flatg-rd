@@ -283,9 +283,10 @@
       <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
       <div><label for="y-k2">Kraftfôr i roboten</label><select id="y-k2"></select></div>
       <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="number" min="0" step="0.5" inputmode="decimal"></div>
+      <div><label for="y-melkepris">Melkepris (kr/liter)</label><input id="y-melkepris" type="number" min="0" step="0.01" inputmode="decimal" placeholder="f.eks. 6,50"></div>
       <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="number" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
     </div>
-  <div class="knapper"><button class="sek" id="finnKraft">🔍 Finn billigste kraftfôr</button><button class="sek" id="finnMaks">📈 Finn maks avdrått</button></div>
+  <div class="knapper"><button class="sek" id="finnKraft">🔍 Finn billigste kraftfôr</button><button class="sek" id="finnMaks">📈 Finn maks avdrått</button><button class="sek" id="finnLonn">💰 Billigst eller høyest avdrått?</button></div>
   <label class="valg"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
   <div id="kraftValgRes"></div>
   <details class="mer">
@@ -382,7 +383,7 @@
 </main>
 
 <script>
-const VERSJON = '25 (30.11.2026)';
+const VERSJON = '26 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -522,7 +523,7 @@ function lastInn() {
   const gm = r.grovMal || {};
   for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'rp', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   const yt = r.ytelse || {};
-  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft']) $('y-' + f).value = yt[f] ?? '';
+  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'melkepris']) $('y-' + f).value = yt[f] ?? '';
   visKraftValg();
   $('ingredienser').innerHTML = '';
   (r.ingredienser || []).forEach(ing => leggTilRad(ing, false));
@@ -2006,6 +2007,87 @@ function finnMaksAvdrått() {
   });
 }
 $('finnMaks').onclick = finnMaksAvdrått;
+// ---------- Lønnsomhet: billigst vs. høyest avdrått ----------
+// For hver ytelse (0,5 kg-steg) finnes billigste rasjon som oppfyller kravene. Da kan vi se hva hver ekstra liter
+// koster i fôr, og sammenligne med melkeprisen (margin over fôrkostnad).
+const LITER_PER_KG = 1 / 1.03;
+function sammenlignLønnsomhet() {
+  const ut = $('kraftValgRes'), r = data.resepter[aktiv], yt = r.ytelse || {};
+  const M = rasjonsModell(r);
+  if (M.feil) { ut.innerHTML = `<p class="varsel">${esc(M.feil)}</p>`; return; }
+  const grunn = tall(yt.grunn), ønsket = tall(yt.melk), pris = tall(yt.melkepris);
+  const billigstVed = m => {
+    let best = null;
+    for (const k1 of M.C) for (const k2 of M.C) {
+      if (!(grunn > 0) && k2 !== k1) continue;
+      const x = M.regn(k1, k2, m, grunn > 0 ? Math.min(grunn, m) : m);
+      if (x && !x.feil.length && (!best || x.kost < best.kost)) best = x;
+    }
+    return best;
+  };
+  const rader = [];
+  // Fra grunnrasjonen (under den får kua uansett grunnrasjonen fra blandingen) og oppover
+  const start = grunn > 0 ? Math.max(5, Math.round(grunn * 2) / 2) : 15;
+  for (let m = start; m <= 70; m += 0.5) { const x = billigstVed(m); if (x) rader.push(x); else if (rader.length) break; }
+  if (!rader.length) { ut.innerHTML = '<p class="varsel">Fant ingen rasjon som oppfyller kravene. Sjekk prøvene, TS-opptaket og kraftfôrgrensen.</p>'; return; }
+  const lit = x => x.melk * LITER_PER_KG;
+  const margin = x => pris > 0 ? lit(x) * pris - x.kost : null;
+  const maks = rader[rader.length - 1];
+  const ref = ønsket > 0 ? rader.reduce((a, b) => Math.abs(b.melk - ønsket) < Math.abs(a.melk - ønsket) ? b : a) : rader[0];
+  const best = pris > 0 ? rader.reduce((a, b) => margin(b) > margin(a) ? b : a) : null;
+  const ekstraL = lit(maks) - lit(ref), ekstraKr = maks.kost - ref.kost;
+  const perEkstra = ekstraL > 0 ? ekstraKr / ekstraL : null;
+  const kort = (tittel, x, tillegg = '') => `<div><small>${tittel}</small><span class="stort">${fmt(x.melk, 1)} kg</span>
+      <small>${fmt(lit(x), 1)} liter · ${fmt(x.kost, 2)} kr fôr/ku/dag · ${fmt(x.kost / lit(x), 2)} kr/liter${tillegg}</small></div>`;
+  const kombinasjon = x => `${x.k > 0 ? esc(x.k1.navn) + ' i blandingen' : 'ikke kraftfôr i blandingen'}${x.robotTs > 0 ? ' + ' + esc(x.k2.navn) + ' i roboten' : ''}`;
+  let h = `<div class="malboks" style="margin-top:12px"><h3>Billigst eller høyest avdrått?</h3>
+    ${tall(yt.opptak) > 0 ? '' : '<p class="varsel" style="margin-top:0">TS-opptaket er anslått og øker med ytelsen – legg inn faktisk opptak for et sikrere svar.</p>'}
+    <div class="info">
+      ${kort(ønsket > 0 ? `Billigst ved ønsket ytelse` : 'Laveste ytelse', ref)}
+      ${kort('Maks avdrått', maks)}
+      ${best ? kort('Mest lønnsomt', best, ` · margin ${fmt(margin(best), 0)} kr/ku/dag`) : ''}
+    </div>`;
+  if (perEkstra != null) {
+    h += `<p class="plan">Fra ${fmt(ref.melk, 1)} til ${fmt(maks.melk, 1)} kg: <b>${fmt(ekstraL, 1)} liter mer</b> per ku per dag for
+      <b>${fmt(ekstraKr, 2)} kr mer i fôr</b> = <b>${fmt(perEkstra, 2)} kr per ekstra liter</b>.`;
+    if (pris > 0) {
+      const netto = ekstraL * pris - ekstraKr, dyr = tall(r.antallDyr);
+      h += `<br>Med melkepris ${fmt(pris, 2)} kr/liter gir det <b class="${netto >= 0 ? '' : 'varsel'}">${netto >= 0 ? '+' : '−'}${fmt(Math.abs(netto), 2)} kr per ku per dag</b>
+        ${dyr > 0 ? `(${netto >= 0 ? '+' : '−'}${fmt(Math.abs(netto * dyr), 0)} kr per dag for ${fmt(dyr, 0)} dyr, ${netto >= 0 ? '+' : '−'}${fmt(Math.abs(netto * dyr * 30), 0)} kr per 30 dager)` : ''}
+        – ${netto >= 0 ? 'det lønner seg å fôre for høyere avdrått.' : 'det lønner seg ikke å fôre for maks avdrått.'}`;
+    } else h += '<br><span class="hint">Legg inn melkeprisen for å se om det lønner seg.</span>';
+    h += '</p>';
+  }
+  if (best) h += `<p class="hint">Mest lønnsomt (størst margin over fôrkostnad): ${fmt(best.melk, 1)} kg melk med ${kombinasjon(best)}.</p>`;
+  // Tabell: hver hele kg (og de markerte radene)
+  const vis = rader.filter(x => Number.isInteger(x.melk) || x === ref || x === maks || x === best);
+  let forrige = null;
+  h += `<div class="scroll"><table><thead><tr><th class="tall">kg melk</th><th class="tall">Fôr kr/ku/dag</th><th class="tall">kr/liter</th>
+      <th class="tall">kr per ekstra liter</th>${pris > 0 ? '<th class="tall">Margin kr/ku/dag</th>' : ''}<th></th></tr></thead><tbody>` +
+    vis.map(x => {
+      const ekstra = forrige ? (x.kost - forrige.kost) / (lit(x) - lit(forrige)) : null; forrige = x;
+      const merke = x === best ? ' style="background:var(--lys);font-weight:700"' : '';
+      return `<tr${merke}><td class="tall">${fmt(x.melk, 1)}${x === maks ? '<span class="lite">maks</span>' : x === best ? '<span class="lite">mest lønnsomt</span>' : x === ref && ønsket > 0 ? '<span class="lite">ønsket</span>' : ''}</td>
+        <td class="tall">${fmt(x.kost, 2)}</td><td class="tall">${fmt(x.kost / lit(x), 2)}</td>
+        <td class="tall ${pris > 0 && ekstra != null && ekstra > pris ? 'varsel' : ''}">${ekstra == null ? '–' : fmt(ekstra, 2)}</td>
+        ${pris > 0 ? `<td class="tall">${fmt(margin(x), 0)}</td>` : ''}
+        <td><button class="sek liten" data-lonn="${esc(x.k > 0 ? x.k1.navn : '')}|${esc(x.k2.navn)}|${x.melk}">Bruk</button></td></tr>`;
+    }).join('') + `</tbody></table></div>
+    <p class="hint">Hver rad er den billigste rasjonen som oppfyller kravene ved den ytelsen. «kr per ekstra liter» er hva den siste økningen koster i fôr –
+      ${pris > 0 ? 'rødt betyr at den er dyrere enn melkeprisen.' : 'sammenlign med melkeprisen.'}
+      ${M.grovPrisKjent ? '' : '<b>Grovfôret mangler pris</b>, så kostnaden er bare kraftfôret (legg inn under Blanding → Fôrkostnad). '}
+      Bare fôrkostnad er med – ikke andre kostnader eller om kyrne har potensial for så høy ytelse.</p></div>`;
+  ut.innerHTML = h;
+  ut.querySelectorAll('[data-lonn]').forEach(b => b.onclick = () => {
+    const [a, c, m] = b.dataset.lonn.split('|');
+    r.ytelse = { ...(r.ytelse || {}), melk: m };
+    $('y-melk').value = m;
+    velgKraft(a, c);
+    $('kraftValgRes').innerHTML = `<p class="hint" style="color:var(--grønn);font-weight:600">✓ Ønsket ytelse satt til ${fmt(tall(m), 1)} kg med ${esc(a || '(ikke kraftfôr i blandingen)')} i blandingen og ${esc(c)} i roboten. Se forslaget i steg 3.</p>`;
+  });
+}
+$('finnLonn').onclick = sammenlignLønnsomhet;
+
 
 $('finnKraft').onclick = finnBesteKraft;
 $('medEnkelt').onchange = () => { if ($('kraftValgRes').innerHTML) finnBesteKraft(); };
