@@ -442,7 +442,7 @@
 </main>
 
 <script>
-const VERSJON = '39 (30.11.2026)';
+const VERSJON = '40 (30.11.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -1000,6 +1000,19 @@ function lagerLinjer(r) {
     map.set(k, { k, navn: o.navn || k, ing: { navn: o.navn || k, enhet: 'kg' }, bruk: tall(o.bruk), kilde: 'ekstra' });
   return [...map.values()];
 }
+// Grovfôr = fôrmiddel med grovfôrprøve, eller som ikke er kraftfôr, mineraler eller vann
+const erGrovIng = i => { const p = prøveFor(i.navn); return p ? p.type !== 'kraft' : !erKraftIng(i) && !erMineralIng(i) && !/vann/i.test(i.navn); };
+// Sett et grovfôr til typen Silo (i alle resepter) og åpne utregningen fra mål
+function gjørTilSilo(k) {
+  for (const r of data.resepter) for (const i of r.ingredienser || []) if (lagerNøkkel(i.navn) === k) i.enhet = 'silo';
+  // Lagertall i kg kan ikke brukes som m³ – fjern det, så legges silolageret inn på nytt fra mål
+  const o = lagerObj(k); if (o.e === 'kg' && o.v != null) { const { v, e, ...resten } = o; data.lager[k] = resten; }
+  lagre(); lastInn();
+  åpneMal(k);
+  const i = data.resepter[aktiv].ingredienser.find(x => lagerNøkkel(x.navn) === k);
+  kortMelding('lagerMelding', `«${i?.navn || k}» er nå satt som silo.` + (tall(i?.per) > 0 ? '' : ' Fyll inn egenvekt (kg per m³) under Blanding → Ingredienser, så regnes tonn og dager ut.'), 9000);
+}
+
 // Egne varer trekkes ned med forbruket per dag for hver dag som har gått
 function trekkEkstraVarer() {
   let endret = false; const idag = iDag();
@@ -1027,7 +1040,8 @@ function visLager(r) {
       const merke = l.kilde === 'robot' ? ' <span class="auto-merke">robot</span>' : l.kilde === 'fôrbrett' ? ' <span class="auto-merke">fôrbrett</span>'
         : l.ogsa ? ` <span class="auto-merke">blanding + ${l.ogsa}</span>` : l.kilde === 'ekstra' ? ' <span class="auto-merke">egen vare</span>' : '';
       return `<tr data-k="${esc(k)}">
-        <td>${esc(l.navn)}${merke}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button> <button class="sek liten" data-blokk>🧱 Blokkuttak / kontroll</button>` : ''}
+        <td>${esc(l.navn)}${merke}${e === 'silo' ? `<br><button class="sek liten" data-mal>📐 Regn ut fra mål</button> <button class="sek liten" data-blokk>🧱 Blokkuttak / kontroll</button>`
+          : l.kilde === 'blanding' && e === 'kg' && erGrovIng(l.ing) ? `<br><button class="sek liten" data-blisilo>📐 Silo – regn ut fra mål</button>` : ''}
           ${l.kilde === 'ekstra' ? `<span class="lite">forbruk <input class="ekstraBruk" type="text" inputmode="decimal" aria-label="Forbruk per dag ${esc(l.navn)}" style="width:60px;display:inline-block;padding:4px"> kg/dag
             <button class="ikon slett" data-slettvare title="Fjern varen">✕</button></span>` : ''}</td>
         <td class="tall"><input class="lagerInp" type="text" inputmode="decimal" aria-label="På lager ${esc(l.navn)} i ${E.enhet}"><span class="lite">${E.enhet}</span></td>
@@ -1053,6 +1067,7 @@ function visLager(r) {
     });
     tb.querySelectorAll('[data-mal]').forEach(b => b.onclick = () => åpneMal(b.closest('tr').dataset.k));
     tb.querySelectorAll('[data-blokk]').forEach(b => b.onclick = () => åpneBlokk(b.closest('tr').dataset.k));
+    tb.querySelectorAll('[data-blisilo]').forEach(b => b.onclick = () => gjørTilSilo(b.closest('tr').dataset.k));
   }
   oppdaterLagerTall(r);
   visLagerTillegg(r);
