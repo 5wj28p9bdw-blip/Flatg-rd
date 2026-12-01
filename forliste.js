@@ -150,7 +150,9 @@
       <p class="plan"><b>Fôrplan lest:</b> ${p.ytelse ? `${fmt(p.ytelse, 0)} kg melk per årsku` : ''}${p.fett ? ` · fett ${fmt(p.fett, 1)} %` : ''}${p.prot ? ` · protein ${fmt(p.prot, 1)} %` : ''}${p.dager.length ? ` · ${p.dager.length} laktasjonstrinn` : ''}</p>
       ${gruppe(r) !== 'melk' ? `<p class="varsel">Resepten «${esc(r.navn)}» er ikke for melkekyr. Velg melkekyr-resepten øverst først.</p>` : ''}
       <div class="rad">${valg}${dagValg}
-        <div><label for="fkBlandKraft">Kraftfôr i blandingen (kg per ku)</label><input id="fkBlandKraft" type="text" inputmode="decimal"></div></div>
+        <div><label for="fkAndel">Andel av daglig kraftfôr i blandingen (%)</label><input id="fkAndel" type="text" inputmode="decimal"></div>
+        <div><label for="fkBlandKraft">= fast mengde i blandingen (kg per ku)</label><input id="fkBlandKraft" type="text" inputmode="decimal"></div></div>
+      <p class="hint" style="margin-top:0">Prosenten regnes av snittet for daglig kraftfôr i planen og blir en <b>fast mengde</b> i blandingen – lik for alle kyr uansett hvor mye de melker. Roboten gir resten etter ytelse.</p>
       <div id="fkTabell"></div>
       <label class="valg"><input type="checkbox" id="fkHoldTs" checked> Hold kg TS som i planen (juster kg fôr etter TS i mine fôrmidler)</label>
       <label class="valg"><input type="checkbox" id="fkFjern" checked> Fjern grovfôr og kraftfôr i resepten som ikke er med i planen</label>
@@ -159,19 +161,19 @@
     </div>`;
     const oppdater = () => tegn(false);
     ['fkRasjon', 'fkGrunnlag'].forEach(id => $(id) && ($(id).onchange = () => tegn(true)));
-    $('fkBlandKraft').oninput = oppdater;
+    // Prosent og kg henger sammen: prosent av snittet for kraftfôret i planen
+    $('fkAndel').oninput = () => { const k = kraftSnitt(); if (k > 0) $('fkBlandKraft').value = komma(Math.round(k * tall($('fkAndel').value) / 10) / 10); oppdater(); };
+    $('fkBlandKraft').oninput = () => { const k = kraftSnitt(); if (k > 0) $('fkAndel').value = komma(Math.round(tall($('fkBlandKraft').value) / k * 100)); oppdater(); };
     $('brukFkPlan').onclick = bruk;
     tegn(true);
   }
 
   const rasjonNå = () => plan.rasjoner[+($('fkRasjon')?.value || 0)];
   const verdi = (liste, g) => g === 'snitt' ? snitt(liste) : (liste[+g] ?? snitt(liste));
-  function standardBlandKraft(ras) {
-    const k = ras.fôr.find(f => f.kraft); if (!k) return 0;
-    const r = data.resepter[aktiv], andel = tall(r.ytelse?.robotAndel) > 0 ? tall(r.ytelse.robotAndel) / 100 : 0.7;
-    // Ikke mer i blandingen enn det kua med minst kraftfôr skal ha
-    return Math.round(Math.min(snitt(k.kg) * (1 - andel), Math.min(...k.kg)) * 10) / 10;
-  }
+  const komma = v => String(v).replace('.', ',');
+  const kraftSnitt = () => { const k = rasjonNå()?.fôr.find(f => f.kraft); return k ? snitt(k.kg) : 0; };
+  // Standard: samme andel i blandingen som i fôrplanen ellers (30 % hvis ikke valgt)
+  const standardAndel = () => Math.round((1 - robotAndel(data.resepter[aktiv])) * 100);
   // Fôrmidler i resepten som en linje i planen kan kobles til
   function kandidater(f) {
     const r = data.resepter[aktiv];
@@ -185,7 +187,7 @@
   }
   function tegn(nyKraft) {
     const ras = rasjonNå(), g = $('fkGrunnlag').value;
-    if (nyKraft) $('fkBlandKraft').value = String(standardBlandKraft(ras)).replace('.', ',');
+    if (nyKraft) { $('fkAndel').value = komma(standardAndel()); $('fkBlandKraft').value = komma(Math.round(kraftSnitt() * standardAndel() / 10) / 10); }
     const blandKraft = tall($('fkBlandKraft').value);
     const valgt = {}; $('fkTabell').querySelectorAll('select[data-f]').forEach(s => valgt[s.dataset.f] = s.value);
     const rader = ras.fôr.map((f, i) => {
@@ -241,13 +243,15 @@
     if (kraftNavn && !(blandKraft > 0)) r.ingredienser = r.ingredienser.filter(x => lagerNøkkel(x.navn) !== lagerNøkkel(kraftNavn));
     const k = ras.fôr.find(f => f.kraft);
     r.ytelse = r.ytelse || {};
+    const k0 = ras.fôr.find(f => f.kraft);
     if (plan.ytelse) r.ytelse.aar = String(plan.ytelse);
+    if (k0 && kraftSnitt() > 0) r.ytelse.blandAndel = komma(Math.round(blandKraft / kraftSnitt() * 100));
     if (plan.fett) r.ytelse.fett = String(plan.fett).replace('.', ',');
     if (plan.prot) r.ytelse.prot = String(plan.prot).replace('.', ',');
     if (k) {
       const robot = k.kg.map(v => Math.max(0, v - blandKraft));
       r.robotKraft = { navn: kraftNavn, kgPerDyr: Math.round(snitt(robot) * 10) / 10 };
-      r.fkPlan = { brukt: true, navn: ras.navn, lest: iDag(), kraft: kraftNavn, blandKraft, dager: plan.dager, melk: plan.melk, robot: robot.map(v => Math.round(v * 10) / 10), ytelse: plan.ytelse };
+      r.fkPlan = { brukt: true, navn: ras.navn, lest: iDag(), kraft: kraftNavn, blandKraft, total: k.kg, dager: plan.dager, melk: plan.melk, robot: robot.map(v => Math.round(v * 10) / 10), ytelse: plan.ytelse };
     } else r.fkPlan = { brukt: true, navn: ras.navn, lest: iDag(), dager: plan.dager, melk: plan.melk, robot: [], ytelse: plan.ytelse };
     lagre(); lastInn();
     visFane('blanding');

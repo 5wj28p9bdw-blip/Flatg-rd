@@ -352,6 +352,7 @@
       <div class="kun-melk"><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="text" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
       <div class="kun-melk"><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
       <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="text" min="0" step="10" inputmode="decimal" placeholder="600"></div>
+      <div id="feltRobotAndel"><label for="y-blandAndel" id="y-blandAndel-etikett">Andel av daglig kraftfôr i blandingen (%)</label><input id="y-blandAndel" type="text" inputmode="decimal" placeholder="30"><span class="hint" id="blandAndelTekst"></span></div>
       <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
       <div><label for="y-k2" id="y-k2-etikett">Kraftfôr i roboten</label><select id="y-k2"></select></div>
     </div>
@@ -361,7 +362,6 @@
       <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="text" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
       <div class="kun-melk"><label for="y-fordeling">Fordel kraftfôret</label><select id="y-fordeling">
         <option value="andel">Etter andel i roboten</option><option value="grunn">Etter kg melk blandingen dekker</option></select></div>
-      <div id="feltRobotAndel"><label for="y-robotAndel" id="y-robotAndel-etikett">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="text" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
       <div id="feltGrunn" hidden><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
       <div class="kun-melk"><label for="y-fett">Fett %</label><input id="y-fett" type="text" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
       <div class="kun-melk"><label for="y-prot">Protein %</label><input id="y-prot" type="text" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
@@ -511,7 +511,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '44 (01.12.2026)';
+const VERSJON = '45 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -655,7 +655,8 @@ function lastInn() {
   const gm = r.grovMal || {};
   for (const f of ['kgTs', 'nel', 'aat', 'pbv', 'rp', 'ndf']) $('gm-' + f).value = gm[f] ?? '';
   const yt = r.ytelse || {};
-  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'robotAndel', 'aar', 'sin', 'minCa', 'minP', 'minMg', 'minNa', 'alder', 'minKraft']) $('y-' + f).value = yt[f] ?? '';
+  $('y-blandAndel').value = yt.blandAndel ?? (String(yt.robotAndel ?? '').trim() !== '' ? String(Math.round(100 - tall(yt.robotAndel))) : '');
+  for (const f of ['melk', 'grunn', 'fett', 'prot', 'vekt', 'opptak', 'maksKraft', 'aar', 'sin', 'minCa', 'minP', 'minMg', 'minNa', 'alder', 'minKraft']) $('y-' + f).value = yt[f] ?? '';
   visGruppeFelt();
   visÅrsavdrått();
   $('y-fordeling').value = yt.fordeling === 'grunn' ? 'grunn' : 'andel';
@@ -927,13 +928,29 @@ function visRobot() {
 
 // Kraftfôr i roboten fra en innlest fôrplan (Felleskjøpet): kg per dag etter dager i melk
 function visRobotFraPlan(r, ut) {
-  const p = r.fkPlan, rk = r.robotKraft;
-  ut.innerHTML = `<p class="plan">Fra fôrplanen <b>«${esc(p.navn)}»</b>${p.ytelse ? ` (${fmt(p.ytelse, 0)} kg melk)` : ''}${p.kraft ? `: <b>${esc(p.kraft)}</b> – ${fmt(tall(p.blandKraft), 1)} kg i blandingen, resten i roboten` : ''}.
+  const p = r.fkPlan, rk = r.robotKraft, tot = p.total || [];
+  const snittTot = tot.length ? tot.reduce((s, v) => s + v, 0) / tot.length : 0;
+  const pst = snittTot > 0 ? Math.round(tall(p.blandKraft) / snittTot * 100) : null;
+  ut.innerHTML = `<p class="plan">Fra fôrplanen <b>«${esc(p.navn)}»</b>${p.ytelse ? ` (${fmt(p.ytelse, 0)} kg melk)` : ''}${p.kraft ? `: <b>${esc(p.kraft)}</b> – fast <b>${fmt(tall(p.blandKraft), 1)} kg</b> per ku i blandingen${pst != null ? ` (${pst} % av daglig kraftfôr i snitt)` : ''}, resten i roboten etter ytelse` : ''}.
       ${rk && tall(rk.kgPerDyr) > 0 ? `<br>Snitt i roboten: <b>${fmt(tall(rk.kgPerDyr), 1)} kg</b> per ku per dag.` : ''}</p>
-    ${p.robot?.length ? `<table><thead><tr><th>Dager i melk</th>${p.melk?.length ? '<th class="tall">kg melk</th>' : ''}<th class="tall">kg i roboten</th></tr></thead><tbody>
-      ${p.dager.map((d, i) => `<tr><td>${fmt(d, 0)}</td>${p.melk?.length ? `<td class="tall">${fmt(p.melk[i] ?? 0, 0)}</td>` : ''}<td class="tall">${fmt(p.robot[i] ?? 0, 1)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${p.kraft && snittTot > 0 ? `<div class="rad"><div><label for="fkAndelEtter">Andel av daglig kraftfôr i blandingen (%)</label>
+      <input id="fkAndelEtter" type="text" inputmode="decimal" value="${pst}"><span class="hint">= fast mengde per ku, lik for alle kyr</span></div></div>` : ''}
+    ${p.robot?.length ? `<table><thead><tr><th>Dager i melk</th>${p.melk?.length ? '<th class="tall">kg melk</th>' : ''}${tot.length ? '<th class="tall">kraftfôr totalt</th><th class="tall">i blandingen</th>' : ''}<th class="tall">i roboten</th></tr></thead><tbody>
+      ${p.dager.map((d, i) => `<tr><td>${fmt(d, 0)}</td>${p.melk?.length ? `<td class="tall">${fmt(p.melk[i] ?? 0, 0)}</td>` : ''}${tot.length ? `<td class="tall">${fmt(tot[i] ?? 0, 1)}</td><td class="tall">${fmt(Math.min(tall(p.blandKraft), tot[i] ?? 0), 1)}</td>` : ''}<td class="tall"><b>${fmt(p.robot[i] ?? 0, 1)}</b></td></tr>`).join('')}</tbody></table>` : ''}
+    ${tot.length && tall(p.blandKraft) > Math.min(...tot) ? `<p class="varsel">Kyr sent i laktasjonen skal ha mindre kraftfôr totalt (${fmt(Math.min(...tot), 1)} kg) enn blandingen gir – de får litt for mye.</p>` : ''}
     <div class="knapper"><button class="sek" id="fkSlutt">Slutt å bruke fôrplanen fra rådgiver</button></div>`;
   $('fkSlutt').onclick = () => { delete r.fkPlan; lagre(); lastInn(); };
+  const felt = $('fkAndelEtter');
+  if (felt) felt.onchange = () => {
+    const ny = Math.round(snittTot * Math.min(100, Math.max(0, tall(felt.value))) / 10) / 10;
+    p.blandKraft = ny; p.robot = tot.map(v => Math.round(Math.max(0, v - ny) * 10) / 10);
+    r.ytelse = { ...(r.ytelse || {}), blandAndel: String(Math.round(tall(felt.value))) };
+    const ing = r.ingredienser.find(i => lagerNøkkel(i.navn) === lagerNøkkel(p.kraft));
+    if (ing) ing.kg = ny; else if (ny > 0) r.ingredienser.push({ navn: p.kraft, kg: ny, ts: KRAFTKATALOG?.[p.kraft]?.ts ?? 87, enhet: 'kg', per: '' });
+    r.ingredienser = r.ingredienser.filter(i => !(lagerNøkkel(i.navn) === lagerNøkkel(p.kraft) && !(tall(i.kg) > 0)));
+    r.robotKraft = { navn: p.kraft, kgPerDyr: Math.round(p.robot.reduce((s, v) => s + v, 0) / p.robot.length * 10) / 10 };
+    lagre(); lastInn();
+  };
 }
 
 // ---------- Fôrkostnad ----------
@@ -2010,6 +2027,7 @@ document.querySelectorAll('[id^="y-"]').forEach(el => el.addEventListener('input
   if (el.id === 'y-gruppe') { r.gruppe = el.value; lagre(); visGruppeFelt(); beregn(); return; }
   r.ytelse = { ...(r.ytelse || {}), [el.id.slice(2)]: el.value };
   if (el.id === 'y-fordeling') visFordelingFelt();
+  if (el.id === 'y-blandAndel') $('blandAndelTekst').textContent = `= fast mengde per ku i blandingen – resten (${fmt(robotAndel(r) * 100, 0)} %) ${gruppe(r) === 'melk' ? 'i roboten etter ytelse' : 'på fôrbrettet'}`;
   if (el.id === 'y-aar' || el.id === 'y-sin') { brukÅrsavdrått(r); visÅrsavdrått(); }
   lagre(); beregnKraft(); visKostnad(); visRobot(); beregnMineraler();
 }));
@@ -2117,7 +2135,14 @@ function grovAndeler(r, grov) {
 }
 // Fordeling av kraftfôret: «andel» (standard, 70 % i roboten) eller «grunn» (blandingen dekker X kg melk)
 const andelModus = r => (r?.ytelse?.fordeling || 'andel') !== 'grunn';
-const robotAndel = r => { const v = tall(r?.ytelse?.robotAndel); return Math.min(0.95, Math.max(0, (String(r?.ytelse?.robotAndel ?? '').trim() === '' ? 70 : v) / 100)); };
+// Andel av daglig kraftfôr i roboten/på fôrbrettet. Legges inn som andel i blandingen (blandAndel, standard 30 %);
+// eldre resepter har robotAndel lagret direkte.
+const robotAndel = r => {
+  const yt = r?.ytelse || {};
+  const iBland = 'blandAndel' in yt ? (String(yt.blandAndel).trim() === '' ? 30 : tall(yt.blandAndel))
+    : String(yt.robotAndel ?? '').trim() !== '' ? 100 - tall(yt.robotAndel) : 30;
+  return Math.min(0.95, Math.max(0, 1 - iBland / 100));
+};
 // Ønsket årsavdrått (kg per årsku = per 365 dager) → snittytelse per melkedag: år / (365 − sinperiode)
 const sinDager = r => { const v = String(r?.ytelse?.sin ?? '').trim(); return v === '' ? 60 : Math.min(150, Math.max(0, tall(v))); };
 function brukÅrsavdrått(r) {
@@ -2524,7 +2549,7 @@ function slettResept() {
 $('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
-  if (e.target.closest('#lagerTabell, #synk, #fkplan, #grovfor, #kraftfor, #forslag, #kostnad, #mineraler') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
+  if (e.target.closest('#lagerTabell, #synk, #fkplan, #robotInfo, #grovfor, #kraftfor, #forslag, #kostnad, #mineraler') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
   beregn();
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
@@ -2732,7 +2757,8 @@ function visGruppeFelt() {
   document.querySelectorAll('.kun-gruppe').forEach(el => el.hidden = melk);
   if (!melk) { $('feltRobotAndel').hidden = false; $('feltGrunn').hidden = true; } else visFordelingFelt();
   $('steg2Tittel').textContent = melk ? 'Kyrne' : g === 'sin' ? 'Sinkyrne' : g === 'okse' ? 'Oksene' : 'Ungdyra';
-  $('y-robotAndel-etikett').textContent = melk ? 'Andel av kraftfôret i roboten (%)' : 'Andel av kraftfôret på fôrbrettet (%)';
+  $('y-blandAndel-etikett').textContent = 'Andel av daglig kraftfôr i blandingen (%)';
+  $('blandAndelTekst').textContent = `= fast mengde per ku i blandingen – resten (${fmt(robotAndel(r) * 100, 0)} %) ${melk ? 'i roboten etter ytelse' : 'på fôrbrettet'}`;
   $('y-k2-etikett').textContent = melk ? 'Kraftfôr i roboten' : 'Kraftfôr på fôrbrettet';
   $('y-vekt').placeholder = g === 'sin' ? '650' : g === 'okse' ? (tall(r.ytelse?.alder) > 0 ? String(okseVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 350') : g === 'ung' ? (tall(r.ytelse?.alder) > 0 ? String(ungVektFraAlder(tall(r.ytelse.alder))) : 'f.eks. 250') : '600';
   $('y-opptak').placeholder = melk ? $('y-opptak').placeholder : `anslag ${fmt(gruppeBehov(r).ts, 1)}`;
