@@ -511,7 +511,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '46 (01.12.2026)';
+const VERSJON = '47 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -2823,8 +2823,10 @@ $('nullstillKnapp').onclick = () => {
     return;
   }
   delete b.dataset.bekreft; b.textContent = '🗑 Nullstill fôrplanen';
-  for (const r of data.resepter) { r.ytelse = {}; delete r.grovMal; delete r.robotKraft; }
+  for (const r of data.resepter) { r.ytelse = {}; delete r.grovMal; delete r.robotKraft; delete r.fkPlan; }
   $('kraftValgRes').innerHTML = '';
+  // Fôrplan lest inn fra rådgiver: fjern forhåndsvisningen og innlimt tekst også
+  $('fkResultat').innerHTML = ''; $('fkStatus').textContent = ''; $('fkTekst').value = '';
   lagre(); lastInn();
   kortMelding('nullstillMelding', `Fôrplanen er nullstilt i ${data.resepter.length} resept${data.resepter.length > 1 ? 'er' : ''}.`, 8000);
 };
