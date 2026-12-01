@@ -139,8 +139,9 @@
   .bm-knapp { flex:1; min-height:84px; font-size:1.5rem; border-radius:14px; background:#8fd19e; color:#10261a; font-weight:700; }
   .bm-knapp.sek { flex:.6; background:transparent; color:#fff; border:2px solid #fff6; }
   .bm-knapp:disabled { opacity:.3; }
-  .hint.sammen:not([hidden]) { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }
-  .hint[data-kort] { cursor:pointer; } .hint .info { color:var(--grønn); font-weight:700; font-style:normal; }
+  .hint.sammen:not([hidden]) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+  .hint.sammen br { display:none; }
+  .hint[data-kort] { cursor:pointer; } .hint .hjelpikon { color:var(--grønn); font-weight:700; font-style:normal; }
   #angreToast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:90; background:#222; color:#fff; border-radius:10px; padding:8px 8px 8px 14px; display:flex; align-items:center; gap:14px; box-shadow:0 4px 16px #0004; max-width:calc(100% - 24px); }
   #angreToast[hidden] { display:none; }
   #angreToast button { background:#8fd19e; color:#10261a; font-weight:700; padding:8px 14px; }
@@ -302,6 +303,19 @@
 </section>
 
 <!-- ================= FÔRPLAN ================= -->
+<section class="ikke-utskrift" id="fkplan" data-fane="plan">
+  <h2>📄 Fôrplan fra rådgiver</h2>
+  <p class="hint" style="margin-top:0">Har du fått en fôrplan («Fôrliste») fra Felleskjøpet? Last den opp som PDF eller bilde/skjermbilde, så legger appen
+    mengdene inn i blandingen og regner ut kraftfôret i roboten for hvert laktasjonstrinn. Da trengs ikke steg 1–3 under.</p>
+  <div class="knapper"><button class="sek" id="fkVelg">📄 Last opp fôrplan (PDF eller bilde)</button></div>
+  <input type="file" id="fkFil" accept="application/pdf,.pdf,image/*" hidden>
+  <details class="mer"><summary>Lim inn teksten i stedet</summary>
+    <textarea id="fkTekst" rows="6" style="width:100%" placeholder="Kopier teksten fra fôrplanen og lim den inn her"></textarea>
+    <div class="knapper"><button class="sek" id="fkTekstLes">Les teksten</button></div></details>
+  <p class="hint" id="fkStatus" aria-live="polite"></p>
+  <div id="fkResultat"></div>
+</section>
+
 <section class="ikke-utskrift steg" id="grovfor" data-fane="plan">
   <h2><span class="nr">1</span> Fôrprøver</h2>
   <p class="hint" style="margin-top:0">Hent grovfôranalysene fra PDF og legg til kraftfôret du bruker. Velg hvilket fôrmiddel i resepten hver prøve gjelder.</p>
@@ -497,7 +511,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '43 (01.12.2026)';
+const VERSJON = '44 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -872,6 +886,7 @@ function visRobot() {
       : '<p class="hint">Fyll ut fôrplanen for gruppen (Fôrplan, steg 1–3), så vises kraftfôret på fôrbrettet her.</p>';
     return;
   }
+  if (r.fkPlan?.brukt) { visRobotFraPlan(r, ut); return; }
   const k2 = data.prover.find(p => p.id === yt.k2 && p.type === 'kraft') || data.prover.find(p => p.type === 'kraft');
   if (!k2 || !(tall(k2.nel) > 0) || !(tall(k2.ts) > 0)) {
     ut.innerHTML = '<p class="hint">Velg kraftfôret som gis i roboten under Fôrplan (steg 1 og 2), så vises hvor mye roboten skal gi.</p>'; return;
@@ -908,6 +923,17 @@ function visRobot() {
       <td class="tall">${fmt(robotKg(m), 1)}</td>${pris > 0 ? `<td class="tall">${fmt(robotKg(m) * pris, 2)}</td>` : ''}</tr>`).join('')}
     </tbody></table>
     <p class="hint">Bruk tabellen som fôrkurve i roboten. Forenklet: bare energi (NEL20) – sjekk AAT og PBV under Fôrplan.</p>`;
+}
+
+// Kraftfôr i roboten fra en innlest fôrplan (Felleskjøpet): kg per dag etter dager i melk
+function visRobotFraPlan(r, ut) {
+  const p = r.fkPlan, rk = r.robotKraft;
+  ut.innerHTML = `<p class="plan">Fra fôrplanen <b>«${esc(p.navn)}»</b>${p.ytelse ? ` (${fmt(p.ytelse, 0)} kg melk)` : ''}${p.kraft ? `: <b>${esc(p.kraft)}</b> – ${fmt(tall(p.blandKraft), 1)} kg i blandingen, resten i roboten` : ''}.
+      ${rk && tall(rk.kgPerDyr) > 0 ? `<br>Snitt i roboten: <b>${fmt(tall(rk.kgPerDyr), 1)} kg</b> per ku per dag.` : ''}</p>
+    ${p.robot?.length ? `<table><thead><tr><th>Dager i melk</th>${p.melk?.length ? '<th class="tall">kg melk</th>' : ''}<th class="tall">kg i roboten</th></tr></thead><tbody>
+      ${p.dager.map((d, i) => `<tr><td>${fmt(d, 0)}</td>${p.melk?.length ? `<td class="tall">${fmt(p.melk[i] ?? 0, 0)}</td>` : ''}<td class="tall">${fmt(p.robot[i] ?? 0, 1)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <div class="knapper"><button class="sek" id="fkSlutt">Slutt å bruke fôrplanen fra rådgiver</button></div>`;
+  $('fkSlutt').onclick = () => { delete r.fkPlan; lagre(); lastInn(); };
 }
 
 // ---------- Fôrkostnad ----------
@@ -1082,6 +1108,7 @@ function trekkEkstraVarer() {
   if (endret) { lagre(); oppdaterLagerTall(data.resepter[aktiv]); }
 }
 const settRobotKraft = (r, navn, kg) => {
+  if (r.fkPlan?.brukt) return;   // kraftfôret i roboten kommer fra rådgiverens fôrplan
   const ny = { navn, kgPerDyr: Math.round(kg * 10) / 10 };
   if (!r.robotKraft || r.robotKraft.navn !== ny.navn || r.robotKraft.kgPerDyr !== ny.kgPerDyr) r.robotKraft = ny;
 };
@@ -2263,6 +2290,7 @@ function visKraftVarsel() {
 
 $('brukHel').onclick = () => {
   if (!sisteHel) return;
+  if (data.resepter[aktiv].fkPlan) delete data.resepter[aktiv].fkPlan;   // egen fôrplan erstatter rådgiverens
   if (!sjekkKobling(sisteHel.map(l => l.p))) return;
   // Bare ett kraftfôr i blandingen: gjenbruk kraftfôrraden og fjern andre
   const k1 = sisteHel.find(l => l.kraft)?.p;
@@ -2496,7 +2524,7 @@ function slettResept() {
 $('vannPa').onchange = () => beregn();
 $('reseptvalg').onchange = e => { lesSkjema(); aktiv = +e.target.value; lastInn(); };
 document.querySelector('main').addEventListener('input', e => {
-  if (e.target.closest('#lagerTabell, #synk, #grovfor, #kraftfor, #forslag, #kostnad, #mineraler') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
+  if (e.target.closest('#lagerTabell, #synk, #fkplan, #grovfor, #kraftfor, #forslag, #kostnad, #mineraler') || e.target.type === 'checkbox' || e.target.id === 'reseptvalg') return;
   beregn();
   if (e.target.id === 'reseptnavn') visReseptvalg();
 });
@@ -2894,7 +2922,7 @@ function kortHjelp(rot = document) {
   rot.querySelectorAll('main p.hint:not([id]):not([data-kort])').forEach(p => {
     if (p.closest('#idag, #idagKort') || p.textContent.trim().length < 110) return;
     p.dataset.kort = '1'; p.classList.add('sammen');
-    p.insertAdjacentHTML('afterbegin', '<span class="info" aria-hidden="true">ⓘ</span> ');
+    p.insertAdjacentHTML('afterbegin', '<span class="hjelpikon" aria-hidden="true">ⓘ</span> ');
     p.title = 'Trykk for å lese mer';
     p.onclick = e => { if (e.target.closest('a, button, input, select')) return; p.classList.toggle('sammen'); };
   });
@@ -2902,8 +2930,8 @@ function kortHjelp(rot = document) {
 kortHjelp();
 
 // ---------- Angre: etter knapper som endrer mye kan endringen angres i 10 sekunder ----------
-const ANGRE = '#brukHel, #brukKraft, #brukFordeling, #brukMineral, #slettKnapp, #ettKraftKnapp, #nullstillKnapp, [data-slett], [data-slettvare], [data-blisilo], [data-kobl], [data-par], [data-reg], #regAlle, #bmReg, #registrerKnapp, #bannerReg';
-const ANGRE_TEKST = { brukHel: 'Forslaget er lagt inn', brukKraft: 'Kraftfôret er lagt inn', brukFordeling: 'Fordelingen er lagt inn', brukMineral: 'Mineralene er lagt inn',
+const ANGRE = '#brukFkPlan, #brukHel, #brukKraft, #brukFordeling, #brukMineral, #slettKnapp, #ettKraftKnapp, #nullstillKnapp, [data-slett], [data-slettvare], [data-blisilo], [data-kobl], [data-par], [data-reg], #regAlle, #bmReg, #registrerKnapp, #bannerReg';
+const ANGRE_TEKST = { brukFkPlan: 'Fôrplanen er lagt inn', brukHel: 'Forslaget er lagt inn', brukKraft: 'Kraftfôret er lagt inn', brukFordeling: 'Fordelingen er lagt inn', brukMineral: 'Mineralene er lagt inn',
   slettKnapp: 'Resepten er slettet', ettKraftKnapp: 'Kraftfôret er fjernet', nullstillKnapp: 'Fôrplanen er nullstilt', regAlle: 'Blandingene er registrert',
   bmReg: 'Blandingen er registrert', registrerKnapp: 'Blandingen er registrert', bannerReg: 'Blandingen er registrert' };
 let angreTimer;
@@ -2978,6 +3006,7 @@ async function oppdaterApp() {
 }
 </script>
 <script src="pdfimport.js"></script>
+<script src="forliste.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>

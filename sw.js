@@ -1,6 +1,6 @@
 // Lagrer appen på telefonen så den virker uten nett.
-const CACHE = 'forblanding-v43';
-const FILER = ['./', './index.html', './manifest.json', './ikon-192.png', './ikon-512.png', './ikon-180.png', './sync.js', './firebase-config.js', './pdfimport.js'];
+const CACHE = 'forblanding-v44';
+const FILER = ['./', './index.html', './manifest.json', './ikon-192.png', './ikon-512.png', './ikon-180.png', './sync.js', './firebase-config.js', './pdfimport.js', './forliste.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILER)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

@@ -37,6 +37,8 @@
     return linjer;
   }
 
+  window.lesPdfLinjer = lesPdfLinjer;   // brukes også av forliste.js
+
   // ---------- Tolking ----------
   // Etikettene kan være delt opp i PDF-teksten («Tørrsto ff», «N EL p20»), så bokstavene tillates å ha mellomrom.
   const løs = ord => [...ord].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s?');
