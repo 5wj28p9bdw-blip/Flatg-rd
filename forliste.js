@@ -216,7 +216,7 @@
     ras.fôr.forEach((f, i) => {
       const navn = valgt[i] || f.navn;
       let ing = r.ingredienser.find(x => lagerNøkkel(x.navn) === lagerNøkkel(navn));
-      if (!ing) { ing = { navn, kg: '', ts: '', enhet: 'kg', per: '' }; nye.push(ing); }
+      if (!ing) { ing = { navn, kg: '', ts: '', enhet: 'kg', per: '', fraPlan: true }; nye.push(ing); }
       brukt.add(lagerNøkkel(navn));
       if (f.kraft) {
         kraftNavn = navn;

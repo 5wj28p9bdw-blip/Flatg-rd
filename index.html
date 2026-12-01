@@ -435,6 +435,7 @@
     Gjelder begge telefonene, og kan ikke angres.</p>
   <div class="knapper"><button class="sek" id="nullstillKnapp" style="color:var(--rød)">🗑 Nullstill fôrplanen</button></div>
   <p class="hint" id="nullstillMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <div id="nullstillRydd"></div>
 </section>
 
 <!-- ================= LAGER / LOGG / MER ================= -->
@@ -511,7 +512,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '48 (01.12.2026)';
+const VERSJON = '49 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -2828,7 +2829,7 @@ $('nullstillKnapp').onclick = () => {
     const fk = r.fkPlan;
     if (fk) {
       const fjern = new Set([...(fk.nye || []), ...(fk.nye ? [] : [fk.kraft].filter(Boolean))].map(lagerNøkkel));
-      r.ingredienser = (r.ingredienser || []).filter(i => !fjern.has(lagerNøkkel(i.navn)));
+      r.ingredienser = (r.ingredienser || []).filter(i => !fjern.has(lagerNøkkel(i.navn)) && !i.fraPlan);
       if (!r.ingredienser.length) r.ingredienser.push({ navn: '', kg: '', ts: '', enhet: 'kg', per: '' });
     }
     r.ytelse = {}; delete r.grovMal; delete r.robotKraft; delete r.fkPlan;
@@ -2838,7 +2839,30 @@ $('nullstillKnapp').onclick = () => {
   $('fkResultat').innerHTML = ''; $('fkStatus').textContent = ''; $('fkTekst').value = '';
   lagre(); lastInn();
   kortMelding('nullstillMelding', `Fôrplanen er nullstilt i ${data.resepter.length} resept${data.resepter.length > 1 ? 'er' : ''}.`, 8000);
+  visRydd();
 };
+// Etter nullstilling: grovfôr og kraftfôr i blandingene som ikke har noen prøve (f.eks. fra en eldre innlest plan
+// fra rådgiver) kan fjernes med ett trykk.
+function visRydd() {
+  const ut = $('nullstillRydd'), liste = [];
+  data.resepter.forEach((r, ri) => (r.ingredienser || []).forEach(i => {
+    if (String(i.navn).trim() && !erMineralIng(i) && !/vann/i.test(i.navn) && !prøveFor(i.navn)) liste.push({ ri, navn: i.navn, resept: r.navn || 'Uten navn' });
+  }));
+  if (!liste.length) { ut.innerHTML = ''; return; }
+  ut.innerHTML = `<div class="malboks"><p class="plan" style="margin-top:0">Disse fôrmidlene er fortsatt i blandingen. Kom de fra rådgiverens fôrplan? Trykk for å fjerne:</p>
+    <div class="knapper">${liste.map((x, n) => `<button class="sek" data-rydd="${n}">✕ ${esc(x.navn)}${data.resepter.length > 1 ? ` <span class="hint">(${esc(x.resept)})</span>` : ''}</button>`).join('')}
+    ${liste.length > 1 ? '<button class="sek" data-rydd="alle" style="color:var(--rød)">✕ Fjern alle</button>' : ''}</div></div>`;
+  ut.querySelectorAll('[data-rydd]').forEach(b => b.onclick = () => {
+    const valgt = b.dataset.rydd === 'alle' ? liste : [liste[+b.dataset.rydd]];
+    for (const x of valgt) {
+      const r = data.resepter[x.ri];
+      r.ingredienser = r.ingredienser.filter(i => i.navn !== x.navn);
+      if (!r.ingredienser.length) r.ingredienser.push({ navn: '', kg: '', ts: '', enhet: 'kg', per: '' });
+    }
+    lagre(); lastInn(); visRydd();
+    kortMelding('nullstillMelding', `Fjernet: ${valgt.map(x => x.navn).join(', ')}.`, 6000);
+  });
+}
 
 // ---------- Faner ----------
 // ---------- Gruppeknapper (bytt resept med ett trykk) ----------
@@ -2983,13 +3007,14 @@ function kortHjelp(rot = document) {
 kortHjelp();
 
 // ---------- Angre: etter knapper som endrer mye kan endringen angres i 10 sekunder ----------
-const ANGRE = '#brukFkPlan, #brukHel, #brukKraft, #brukFordeling, #brukMineral, #slettKnapp, #ettKraftKnapp, #nullstillKnapp, [data-slett], [data-slettvare], [data-blisilo], [data-kobl], [data-par], [data-reg], #regAlle, #bmReg, #registrerKnapp, #bannerReg';
+const ANGRE = '[data-rydd], #brukFkPlan, #brukHel, #brukKraft, #brukFordeling, #brukMineral, #slettKnapp, #ettKraftKnapp, #nullstillKnapp, [data-slett], [data-slettvare], [data-blisilo], [data-kobl], [data-par], [data-reg], #regAlle, #bmReg, #registrerKnapp, #bannerReg';
 const ANGRE_TEKST = { brukFkPlan: 'Fôrplanen er lagt inn', brukHel: 'Forslaget er lagt inn', brukKraft: 'Kraftfôret er lagt inn', brukFordeling: 'Fordelingen er lagt inn', brukMineral: 'Mineralene er lagt inn',
   slettKnapp: 'Resepten er slettet', ettKraftKnapp: 'Kraftfôret er fjernet', nullstillKnapp: 'Fôrplanen er nullstilt', regAlle: 'Blandingene er registrert',
   bmReg: 'Blandingen er registrert', registrerKnapp: 'Blandingen er registrert', bannerReg: 'Blandingen er registrert' };
 let angreTimer;
 function angreTekst(el) {
   if (ANGRE_TEKST[el.id]) return ANGRE_TEKST[el.id];
+  if (el.matches('[data-rydd]')) return el.dataset.rydd === 'alle' ? 'Fôrmidlene er fjernet' : 'Fôrmiddelet er fjernet';
   if (el.matches('[data-slett]')) return 'Loggposten er slettet';
   if (el.matches('[data-slettvare]')) return 'Varen er fjernet';
   if (el.matches('[data-blisilo]')) return 'Endret til silo';
