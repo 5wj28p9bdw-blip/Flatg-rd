@@ -102,7 +102,7 @@
   #fordelingRes .nær { color:var(--grønn); } #fordelingRes .fjern { color:var(--rød); }
   header { padding:10px 16px; } header h1 { font-size:1.15rem; }
   #faner { position:sticky; top:0; z-index:5; display:flex; background:var(--grønn); padding:0 6px; gap:2px; overflow-x:auto; }
-  #faner button { flex:1 1 0; background:none; color:#d8ead9; border-radius:0; padding:10px 4px; font-size:.9rem; font-weight:600;
+  #faner button { flex:1 0 auto; background:none; color:#d8ead9; border-radius:0; padding:10px 7px; font-size:.86rem; font-weight:600;
     border-bottom:3px solid transparent; min-height:44px; white-space:nowrap; }
   #faner button[aria-current="page"] { color:#fff; border-bottom-color:#fff; }
   .tittelrad { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
@@ -113,24 +113,67 @@
   details.mer > summary { cursor:pointer; font-weight:600; color:var(--grønn); padding:6px 0; }
   #forslag h3, #kraftfor h3 { font-size:.95rem; margin:16px 0 6px; color:var(--grønn); }
   @media print { header, .ikke-utskrift { display:none !important; } section { border:0; } }
+  /* Gruppeknapper */
+  #reseptChips { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; max-width:900px; margin:0 auto; scrollbar-width:none; }
+  .chip { flex:0 0 auto; border-radius:20px; padding:8px 14px; background:#fff; color:var(--grønn); border:1.5px solid var(--grønn); font-size:.95rem; white-space:nowrap; }
+  .chip.valgt { background:var(--grønn); color:#fff; }
+  /* I dag */
+  .dagkort { margin-bottom:14px; }
+  .dagstatus { border-radius:8px; padding:8px 10px; margin:4px 0 10px; font-weight:600; }
+  .dagstatus.ok { background:var(--lys); color:var(--grønn); } .dagstatus.mangler { background:#fff6e0; border:1px solid #f0d58a; }
+  table.kompakt td.vekt { font-weight:700; font-size:1.1rem; }
+  .varselrad { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid #eee; }
+  .varselrad:first-of-type { border-top:0; }
+  button.liten { padding:6px 10px; font-size:.85rem; flex:0 0 auto; }
+  /* Blandemodus */
+  #blandemodus { position:fixed; inset:0; z-index:100; background:#10261a; color:#fff; display:flex; flex-direction:column; justify-content:center; padding:24px 18px calc(24px + env(safe-area-inset-bottom)); text-align:center; overflow:auto; }
+  #blandemodus[hidden] { display:none; }
+  #bmLukk { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; background:transparent; border:2px solid #fff6; color:#fff; font-size:1.4rem; width:52px; height:52px; border-radius:50%; padding:0; }
+  .bm-steg { font-size:1.1rem; opacity:.75; }
+  .bm-fremdrift { height:8px; background:#ffffff26; border-radius:4px; margin:10px auto 18px; max-width:500px; width:100%; }
+  .bm-fremdrift div { height:100%; background:#8fd19e; border-radius:4px; }
+  .bm-navn { font-size:2.2rem; font-weight:700; line-height:1.15; }
+  .bm-liten { font-size:1.2rem; opacity:.85; margin-top:6px; }
+  .bm-stor { font-size:min(26vw, 9rem); font-weight:800; line-height:1; color:#8fd19e; font-variant-numeric:tabular-nums; margin:4px 0 10px; }
+  .bm-knapper { display:flex; gap:12px; margin:28px auto 0; max-width:600px; width:100%; }
+  .bm-knapp { flex:1; min-height:84px; font-size:1.5rem; border-radius:14px; background:#8fd19e; color:#10261a; font-weight:700; }
+  .bm-knapp.sek { flex:.6; background:transparent; color:#fff; border:2px solid #fff6; }
+  .bm-knapp:disabled { opacity:.3; }
+  .hint.sammen:not([hidden]) { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }
+  .hint[data-kort] { cursor:pointer; } .hint .info { color:var(--grønn); font-weight:700; font-style:normal; }
+  #angreToast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:90; background:#222; color:#fff; border-radius:10px; padding:8px 8px 8px 14px; display:flex; align-items:center; gap:14px; box-shadow:0 4px 16px #0004; max-width:calc(100% - 24px); }
+  #angreToast[hidden] { display:none; }
+  #angreToast button { background:#8fd19e; color:#10261a; font-weight:700; padding:8px 14px; }
 </style>
 </head>
 <body>
 <header><h1>🐄 Fôrblanding</h1></header>
 <nav id="faner" class="ikke-utskrift" aria-label="Sider">
+  <button data-fane="idag">I dag</button>
   <button data-fane="blanding">Blanding</button>
   <button data-fane="plan">Fôrplan</button>
   <button data-fane="lager">Lager</button>
   <button data-fane="logg">Logg</button>
   <button data-fane="mer">Mer</button>
 </nav>
+<div id="reseptChips" class="ikke-utskrift" aria-label="Velg resept"></div>
 <main>
+
+<!-- ================= I DAG ================= -->
+<section class="ikke-utskrift" data-fane="idag" id="idag">
+  <h2>I dag</h2>
+  <div id="idagVarsler"></div>
+  <div class="knapper"><button id="regAlle" hidden>✓ Registrer alle dagens blandinger</button></div>
+  <p class="hint" id="idagMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+</section>
+<div id="idagKort" data-fane="idag"></div>
+
 
 <!-- ================= BLANDING ================= -->
 <section data-fane="blanding">
   <div class="tittelrad">
     <h2 id="resultatTittel">Resultat</h2>
-    <select id="reseptvalg" aria-label="Velg resept" class="ikke-utskrift"></select>
+    <select id="reseptvalg" aria-label="Velg resept" class="ikke-utskrift" hidden></select>
   </div>
   <div id="dagBanner" class="ikke-utskrift"></div>
   <div class="info" id="nokkeltall"></div>
@@ -145,6 +188,7 @@
   </table>
   <p class="varsel" id="varsel"></p>
   <div class="knapper ikke-utskrift">
+    <button id="bmStart">▶ Blandemodus</button>
     <button id="registrerKnapp" onclick="registrer()">✓ Registrer blanding</button>
     <button class="sek" id="kopierKnapp" onclick="kopier()">📋 Kopier resultat</button>
   </div>
@@ -292,20 +336,25 @@
       <div class="kun-ung" hidden><label for="y-alder">Alder (måneder)</label><input id="y-alder" type="text" min="0" max="30" step="1" inputmode="numeric" placeholder="f.eks. 8"></div>
       <div class="kun-gruppe" hidden><label for="y-minKraft">Kraftfôr i blandingen, minst (kg/dyr)</label><input id="y-minKraft" type="text" min="0" step="0.1" inputmode="decimal" placeholder="0,5"></div>
       <div class="kun-melk"><label for="y-aar">Ønsket årsavdrått (kg per årsku)</label><input id="y-aar" type="text" min="0" step="100" inputmode="decimal" placeholder="f.eks. 9000"></div>
-      <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="text" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
       <div class="kun-melk"><label for="y-melk" id="y-melk-etikett">Ønsket ytelse (kg melk/dag)</label><input id="y-melk" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 32"></div>
+      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="text" min="0" step="10" inputmode="decimal" placeholder="600"></div>
+      <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
+      <div><label for="y-k2" id="y-k2-etikett">Kraftfôr i roboten</label><select id="y-k2"></select></div>
+    </div>
+  <details class="mer" id="flereInnst">
+    <summary>Flere innstillinger</summary>
+    <div class="rad">
+      <div class="kun-melk"><label for="y-sin">Sinperiode (dager)</label><input id="y-sin" type="text" min="0" max="150" step="5" inputmode="numeric" placeholder="60"></div>
       <div class="kun-melk"><label for="y-fordeling">Fordel kraftfôret</label><select id="y-fordeling">
         <option value="andel">Etter andel i roboten</option><option value="grunn">Etter kg melk blandingen dekker</option></select></div>
       <div id="feltRobotAndel"><label for="y-robotAndel" id="y-robotAndel-etikett">Andel av kraftfôret i roboten (%)</label><input id="y-robotAndel" type="text" min="0" max="95" step="5" inputmode="decimal" placeholder="70"></div>
       <div id="feltGrunn" hidden><label for="y-grunn">Blandingen dekker (kg melk)</label><input id="y-grunn" type="text" min="0" step="1" inputmode="decimal" placeholder="f.eks. 20"></div>
       <div class="kun-melk"><label for="y-fett">Fett %</label><input id="y-fett" type="text" min="0" step="0.05" inputmode="decimal" placeholder="4,2"></div>
       <div class="kun-melk"><label for="y-prot">Protein %</label><input id="y-prot" type="text" min="0" step="0.05" inputmode="decimal" placeholder="3,4"></div>
-      <div><label for="y-vekt">Levendevekt (kg)</label><input id="y-vekt" type="text" min="0" step="10" inputmode="decimal" placeholder="600"></div>
-      <div><label for="y-k1">Kraftfôr i blandingen</label><select id="y-k1"></select></div>
-      <div><label for="y-k2" id="y-k2-etikett">Kraftfôr i roboten</label><select id="y-k2"></select></div>
       <div><label for="y-opptak">TS-opptak totalt (kg TS/ku/dag)</label><input id="y-opptak" type="text" min="0" step="0.5" inputmode="decimal"></div>
       <div><label for="y-maksKraft">Maks kraftfôr (% av TS)</label><input id="y-maksKraft" type="text" min="10" max="70" step="1" inputmode="decimal" placeholder="30"></div>
     </div>
+  </details>
   <div class="knapper kun-melk"><button class="sek" id="finnPar">🔎 Finn kraftfôr til blanding og robot</button></div>
   <label class="valg kun-melk"><input type="checkbox" id="medEnkelt"> Ta med enkeltfôr og tilskudd (bygg, betefôr, Superkarbo, Natura Protein)</label>
   <div id="kraftValgRes"></div>
@@ -442,8 +491,13 @@
 </p>
 </main>
 
+<div id="angreToast" class="ikke-utskrift" hidden role="status" aria-live="polite"></div>
+<div id="blandemodus" hidden role="dialog" aria-label="Blandemodus">
+  <button id="bmLukk" aria-label="Lukk blandemodus">✕</button>
+  <div id="bmInnhold"></div>
+</div>
 <script>
-const VERSJON = '42 (01.12.2026)';
+const VERSJON = '43 (01.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -496,6 +550,7 @@ $('tsLas').checked = tsLas !== false;
 $('tsLas').onchange = e => skrivLokalt('forblanding_tslas', e.target.checked);
 
 function lagre() {
+  if (typeof visIdag === 'function' && $('idag') && !$('idag').hidden) setTimeout(visIdag);
   skrivLokalt(NØKKEL, data);
   window.synk?.endret?.();
 }
@@ -565,6 +620,7 @@ function kopier() {
 function visReseptvalg() {
   $('reseptvalg').innerHTML = data.resepter.map((r, i) =>
     `<option value="${i}" ${i === aktiv ? 'selected' : ''}>${esc(r.navn || 'Uten navn')}</option>`).join('');
+  if (typeof visReseptChips === 'function') visReseptChips();
 }
 
 function lastInn() {
@@ -2704,16 +2760,200 @@ $('nullstillKnapp').onclick = () => {
 };
 
 // ---------- Faner ----------
-const FANER = ['blanding', 'plan', 'lager', 'logg', 'mer'];
+// ---------- Gruppeknapper (bytt resept med ett trykk) ----------
+const GRUPPEIKON = { melk: '🐄', sin: '🌙', ung: '🐮', okse: '🐂' };
+function visReseptChips() {
+  const ut = $('reseptChips'); if (!ut) return;
+  ut.innerHTML = data.resepter.map((r, i) => `<button class="chip${i === aktiv ? ' valgt' : ''}" data-i="${i}" aria-pressed="${i === aktiv}">
+    ${GRUPPEIKON[gruppe(r)]} ${esc(r.navn || 'Uten navn')}</button>`).join('');
+  ut.querySelectorAll('.chip').forEach(b => b.onclick = () => byttResept(+b.dataset.i));
+}
+function byttResept(i) {
+  if (i === aktiv || !data.resepter[i]) return;
+  lesSkjema(); aktiv = i; lastInn();
+}
+
+// ---------- Varsler samlet ----------
+function samleVarsler() {
+  const v = [];
+  const sett = new Set();
+  data.resepter.forEach((r, ri) => {
+    const navn = r.navn || 'Uten navn';
+    // grovfôr uten prøve (bare når fôrplanen er i bruk)
+    if (data.prover.length) for (const i of r.ingredienser || []) {
+      const kgTs = tall(i.kg) * tall(i.ts) / 100;
+      if (String(i.navn).trim() && kgTs >= 0.5 && !prøveFor(i.navn) && erGrovIng(i))
+        v.push({ t: `${navn}: «${i.navn}» mangler grovfôrprøve – blir ikke med i fôrplanen.`, knapp: 'Fôrplan', ri, fane: 'plan' });
+      if (String(i.navn).trim() && enhetAv(i).e === 'silo' && !(tall(i.per) > 0))
+        v.push({ t: `${navn}: «${i.navn}» er silo uten egenvekt (kg per m³).`, knapp: 'Blanding', ri, fane: 'blanding' });
+    }
+    if ((r.ingredienser || []).filter(i => String(i.navn).trim() && erKraftIng(i)).length > 1)
+      v.push({ t: `${navn}: blandingen har mer enn ett kraftfôr.`, knapp: 'Rydd', ri, fane: 'blanding' });
+    // lager som snart er tomt
+    for (const l of lagerLinjer(r)) {
+      if (sett.has(l.k) || !(l.bruk > 0)) continue;
+      const kg = lagerKg(l.k, l.ing); if (kg == null) continue;
+      const dager = kg / l.bruk;
+      if (dager < 14) { sett.add(l.k); v.push({ t: `${l.navn} rekker bare ca. ${fmt(dager, dager < 10 ? 1 : 0)} dager.`, knapp: 'Lager', ri, fane: 'lager', rød: dager < 5 }); }
+    }
+  });
+  return v;
+}
+
+// ---------- I dag ----------
+function visIdag() {
+  const ut = $('idagKort'); if (!ut) return;
+  const varsler = samleVarsler();
+  $('idagVarsler').innerHTML = varsler.length ? `<div class="malboks"><h3>⚠️ ${varsler.length} ${varsler.length > 1 ? 'varsler' : 'varsel'}</h3>
+    ${varsler.map((x, n) => `<div class="varselrad"><span class="${x.rød ? 'varsel' : ''}">${esc(x.t)}</span><button class="sek liten" data-v="${n}">${esc(x.knapp)} →</button></div>`).join('')}</div>` : '';
+  $('idagVarsler').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const x = varsler[+b.dataset.v]; if (x.ri !== aktiv) { lesSkjema(); aktiv = x.ri; lastInn(); } visFane(x.fane); });
+  let mangler = 0;
+  ut.innerHTML = data.resepter.map((r, ri) => {
+    const R = regnUt(r), navn = r.navn || 'Uten navn';
+    if (R.tom) return `<section class="dagkort"><h2>${GRUPPEIKON[gruppe(r)]} ${esc(navn)}</h2><p class="hint">Resepten er tom.</p></section>`;
+    const antall = data.logg.filter(p => p.resept === navn && postDag(p) === iDag()).length;
+    const ferdig = antall >= R.perDag; if (!ferdig && !r.autoReg?.på) mangler++;
+    const rk = r.robotKraft, robotKg = rk && tall(rk.kgPerDyr) > 0 ? tall(rk.kgPerDyr) * tall(r.antallDyr) : 0;
+    return `<section class="dagkort">
+      <div class="tittelrad"><h2>${GRUPPEIKON[gruppe(r)]} ${esc(navn)}</h2><span class="hint">${fmt(tall(r.antallDyr), 0)} dyr${R.perDag > 1 ? ` · ${R.perDag} blandinger/dag` : ''}</span></div>
+      <div class="dagstatus ${ferdig ? 'ok' : r.autoReg?.på ? 'ok' : 'mangler'}">${ferdig ? `✓ Registrert i dag (${antall} av ${R.perDag})` : r.autoReg?.på ? '🔄 Registreres automatisk' : `Ikke registrert i dag (${antall} av ${R.perDag})`}</div>
+      <table class="kompakt"><thead><tr><th>Fôrmiddel</th><th class="tall">kg</th><th class="tall">Vekta skal vise</th></tr></thead><tbody>
+      ${R.linjer.map(l => `<tr><td>${l.vann ? '💧 ' : ''}${esc(l.navn)}</td><td class="tall">${fmtKg(l.kg)}</td><td class="tall vekt">${fmt(l.vekt, 0)}</td></tr>`).join('')}
+      <tr class="sum"><td>Per blanding</td><td class="tall">${fmt(R.sum, 0)}</td><td></td></tr></tbody></table>
+      ${robotKg > 0 ? `<p class="plan">${gruppe(r) === 'melk' ? '🤖 Robot' : '🧺 Fôrbrett'}: <b>${fmt(tall(rk.kgPerDyr), 1)} kg ${esc(rk.navn)}</b> per dyr – ${fmt(robotKg, 0)} kg for alle</p>` : ''}
+      <div class="knapper"><button data-blandemodus="${ri}">▶ Blandemodus</button>
+        ${ferdig ? '' : `<button class="sek" data-reg="${ri}">✓ Registrer</button>`}
+        <button class="sek" data-apne="${ri}">Åpne</button></div>
+    </section>`;
+  }).join('');
+  $('regAlle').hidden = mangler < 2;
+  ut.querySelectorAll('[data-blandemodus]').forEach(b => b.onclick = () => startBlandemodus(+b.dataset.blandemodus));
+  ut.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => registrerResept(+b.dataset.reg));
+  ut.querySelectorAll('[data-apne]').forEach(b => b.onclick = () => { const i = +b.dataset.apne; if (i !== aktiv) { lesSkjema(); aktiv = i; lastInn(); } visFane('blanding'); });
+}
+function registrerResept(ri, stille) {
+  const r = data.resepter[ri], R = regnUt(r); if (R.tom) return null;
+  const post = loggBlanding(r.navn || 'Uten navn', R, { trekk: $('trekkLager').checked });
+  lagre(); oppdaterLagerTall(data.resepter[aktiv]); visLogg(); visDagBanner(); visIdag();
+  if (!stille) kortMelding('idagMelding', `Registrert: ${fmt(post.total, 0)} kg ${post.resept}.` + lagerTekst(post), 8000);
+  return post;
+}
+$('regAlle').onclick = () => {
+  let n = 0;
+  data.resepter.forEach((r, ri) => {
+    const R = regnUt(r); if (R.tom || r.autoReg?.på) return;
+    const har = data.logg.filter(p => p.resept === (r.navn || 'Uten navn') && postDag(p) === iDag()).length;
+    for (let k = har; k < R.perDag; k++) { registrerResept(ri, true); n++; }
+  });
+  kortMelding('idagMelding', `Registrerte ${n} blanding${n === 1 ? '' : 'er'}.`, 6000);
+};
+
+// ---------- Blandemodus: store tall, ett fôrmiddel om gangen ----------
+let bm = null, wakeLock = null;
+async function startBlandemodus(ri) {
+  const r = data.resepter[ri], R = regnUt(r);
+  if (R.tom) return;
+  bm = { ri, R, i: 0 };
+  $('blandemodus').hidden = false; document.body.style.overflow = 'hidden';
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  visBlandemodus();
+}
+function lukkBlandemodus() {
+  $('blandemodus').hidden = true; document.body.style.overflow = ''; bm = null;
+  try { wakeLock?.release(); } catch (e) {} wakeLock = null;
+}
+function visBlandemodus() {
+  const ut = $('bmInnhold'), { R, i } = bm, r = data.resepter[bm.ri], n = R.linjer.length;
+  if (i >= n) {
+    const rk = r.robotKraft, robotKg = rk && tall(rk.kgPerDyr) > 0 ? tall(rk.kgPerDyr) * tall(r.antallDyr) : 0;
+    ut.innerHTML = `<div class="bm-steg">Ferdig</div><div class="bm-navn">✓ Blandingen er klar</div>
+      <div class="bm-stor">${fmt(R.sum, 0)}<span style="font-size:.35em"> kg</span></div><div class="bm-liten">${esc(r.navn || '')} · ${fmt(tall(r.antallDyr), 0)} dyr</div>
+      ${robotKg > 0 ? `<div class="bm-liten" style="margin-top:14px">${gruppe(r) === 'melk' ? '🤖 Robot' : '🧺 Fôrbrett'}: ${fmt(tall(rk.kgPerDyr), 1)} kg ${esc(rk.navn)} per dyr</div>` : ''}
+      <div class="bm-knapper"><button class="bm-knapp sek" id="bmForrige">◀ Tilbake</button><button class="bm-knapp" id="bmReg">✓ Registrer blandingen</button></div>`;
+    $('bmForrige').onclick = () => { bm.i--; visBlandemodus(); };
+    $('bmReg').onclick = () => { registrerResept(bm.ri); lukkBlandemodus(); kortMelding('idagMelding', 'Blandingen er registrert.', 5000); };
+    return;
+  }
+  const l = R.linjer[i], enh = l.vann ? '' : enhetTekst(l.kg, l.ing).replace(/<[^>]+>/g, ' ').trim();
+  ut.innerHTML = `<div class="bm-steg">Steg ${i + 1} av ${n}</div>
+    <div class="bm-fremdrift"><div style="width:${(i / n) * 100}%"></div></div>
+    <div class="bm-navn">${l.vann ? '💧 ' : ''}${esc(l.navn)}</div>
+    <div class="bm-liten">Legg i ${fmtKg(l.kg)} kg${enh ? ` · ${esc(enh)}` : ''}</div>
+    <div class="bm-liten" style="margin-top:18px">Vekta skal vise</div>
+    <div class="bm-stor">${fmt(l.vekt, 0)}</div>
+    ${i + 1 < n ? `<div class="bm-liten">Neste: ${esc(R.linjer[i + 1].navn)}</div>` : ''}
+    <div class="bm-knapper"><button class="bm-knapp sek" id="bmForrige" ${i === 0 ? 'disabled' : ''}>◀ Forrige</button><button class="bm-knapp" id="bmNeste">${i + 1 < n ? 'Neste ▶' : 'Ferdig ▶'}</button></div>`;
+  $('bmForrige').onclick = () => { if (bm.i > 0) { bm.i--; visBlandemodus(); } };
+  $('bmNeste').onclick = () => { bm.i++; visBlandemodus(); };
+}
+$('bmLukk').onclick = lukkBlandemodus;
+$('bmStart').onclick = () => startBlandemodus(aktiv);
+
+// ---------- Kortere forklaringer: lange hjelpetekster vises som én linje med ⓘ ----------
+function kortHjelp(rot = document) {
+  rot.querySelectorAll('main p.hint:not([id]):not([data-kort])').forEach(p => {
+    if (p.closest('#idag, #idagKort') || p.textContent.trim().length < 110) return;
+    p.dataset.kort = '1'; p.classList.add('sammen');
+    p.insertAdjacentHTML('afterbegin', '<span class="info" aria-hidden="true">ⓘ</span> ');
+    p.title = 'Trykk for å lese mer';
+    p.onclick = e => { if (e.target.closest('a, button, input, select')) return; p.classList.toggle('sammen'); };
+  });
+}
+kortHjelp();
+
+// ---------- Angre: etter knapper som endrer mye kan endringen angres i 10 sekunder ----------
+const ANGRE = '#brukHel, #brukKraft, #brukFordeling, #brukMineral, #slettKnapp, #ettKraftKnapp, #nullstillKnapp, [data-slett], [data-slettvare], [data-blisilo], [data-kobl], [data-par], [data-reg], #regAlle, #bmReg, #registrerKnapp, #bannerReg';
+const ANGRE_TEKST = { brukHel: 'Forslaget er lagt inn', brukKraft: 'Kraftfôret er lagt inn', brukFordeling: 'Fordelingen er lagt inn', brukMineral: 'Mineralene er lagt inn',
+  slettKnapp: 'Resepten er slettet', ettKraftKnapp: 'Kraftfôret er fjernet', nullstillKnapp: 'Fôrplanen er nullstilt', regAlle: 'Blandingene er registrert',
+  bmReg: 'Blandingen er registrert', registrerKnapp: 'Blandingen er registrert', bannerReg: 'Blandingen er registrert' };
+let angreTimer;
+function angreTekst(el) {
+  if (ANGRE_TEKST[el.id]) return ANGRE_TEKST[el.id];
+  if (el.matches('[data-slett]')) return 'Loggposten er slettet';
+  if (el.matches('[data-slettvare]')) return 'Varen er fjernet';
+  if (el.matches('[data-blisilo]')) return 'Endret til silo';
+  if (el.matches('[data-kobl]')) return 'Fôrmidlene er slått sammen';
+  if (el.matches('[data-par]')) return 'Kraftfôret er valgt';
+  if (el.matches('[data-reg]')) return 'Blandingen er registrert';
+  return 'Endret';
+}
+function visAngre(tekst, før, førAktiv) {
+  clearTimeout(angreTimer);
+  const t = $('angreToast');
+  t.innerHTML = `<span>${esc(tekst)}</span><button id="angreKnapp">↶ Angre</button>`;
+  t.hidden = false;
+  $('angreKnapp').onclick = () => {
+    data = før; aktiv = Math.min(førAktiv, data.resepter.length - 1);
+    lagre(); lastInn(); visLogg(); visDagBanner(); if (!$('idag').hidden) visIdag();
+    t.innerHTML = '<span>✓ Angret</span>'; clearTimeout(angreTimer); angreTimer = setTimeout(() => t.hidden = true, 2000);
+  };
+  angreTimer = setTimeout(() => t.hidden = true, 10000);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest(ANGRE); if (!el || el.disabled) return;
+  const før = JSON.stringify(data), førAktiv = aktiv, tekst = angreTekst(el);
+  setTimeout(() => { if (JSON.stringify(data) !== før) visAngre(tekst, JSON.parse(før), førAktiv); }, 250);
+}, true);
+let førKobl = null;
+document.addEventListener('pointerdown', e => { if (e.target.closest('select.kobl')) førKobl = { d: JSON.stringify(data), a: aktiv }; }, true);
+document.addEventListener('change', e => {
+  if (!e.target.matches('select.kobl') || !førKobl) return;
+  const { d, a } = førKobl; førKobl = null;
+  setTimeout(() => { if (JSON.stringify(data) !== d) visAngre('Fôrmidlene er slått sammen', JSON.parse(d), a); }, 250);
+}, true);
+
+const FANER = ['idag', 'blanding', 'plan', 'lager', 'logg', 'mer'];
 function visFane(f) {
-  if (!FANER.includes(f)) f = 'blanding';
+  if (!FANER.includes(f)) f = 'idag';
+  if (f === 'idag') visIdag();
+  $('reseptChips').hidden = !['blanding', 'plan', 'lager'].includes(f);
   document.querySelectorAll('main [data-fane]').forEach(el => { el.hidden = el.dataset.fane !== f; });
   document.querySelectorAll('#faner button').forEach(b => b.setAttribute('aria-current', b.dataset.fane === f ? 'page' : 'false'));
   skrivLokalt('forblanding_fane', f);
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('#faner button').forEach(b => b.onclick = () => visFane(b.dataset.fane));
-visFane(lesLokalt('forblanding_fane') || 'blanding');
+visFane('idag');   // appen åpner alltid på «I dag»
 
 lastInn();
 $('versjon').textContent = VERSJON;
