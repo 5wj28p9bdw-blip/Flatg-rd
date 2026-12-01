@@ -150,9 +150,8 @@
       <p class="plan"><b>Fôrplan lest:</b> ${p.ytelse ? `${fmt(p.ytelse, 0)} kg melk per årsku` : ''}${p.fett ? ` · fett ${fmt(p.fett, 1)} %` : ''}${p.prot ? ` · protein ${fmt(p.prot, 1)} %` : ''}${p.dager.length ? ` · ${p.dager.length} laktasjonstrinn` : ''}</p>
       ${gruppe(r) !== 'melk' ? `<p class="varsel">Resepten «${esc(r.navn)}» er ikke for melkekyr. Velg melkekyr-resepten øverst først.</p>` : ''}
       <div class="rad">${valg}${dagValg}
-        <div><label for="fkAndel">Andel av daglig kraftfôr i blandingen (%)</label><input id="fkAndel" type="text" inputmode="decimal"></div>
-        <div><label for="fkBlandKraft">= fast mengde i blandingen (kg per ku)</label><input id="fkBlandKraft" type="text" inputmode="decimal"></div></div>
-      <p class="hint" style="margin-top:0">Prosenten regnes av snittet for daglig kraftfôr i planen og blir en <b>fast mengde</b> i blandingen – lik for alle kyr uansett hvor mye de melker. Roboten gir resten etter ytelse.</p>
+        <div><label for="fkBlandKraft">Kraftfôr i blandingen (kg per ku)</label><input id="fkBlandKraft" type="text" inputmode="decimal"></div></div>
+      <p class="hint" style="margin-top:0">Kraftfôret i blandingen er en <b>fast mengde</b> – lik for alle kyr uansett hvor mye de melker. Roboten gir resten etter ytelse.</p>
       <div id="fkTabell"></div>
       <label class="valg"><input type="checkbox" id="fkHoldTs" checked> Hold kg TS som i planen (juster kg fôr etter TS i mine fôrmidler)</label>
       <label class="valg"><input type="checkbox" id="fkFjern" checked> Fjern grovfôr og kraftfôr i resepten som ikke er med i planen</label>
@@ -161,9 +160,7 @@
     </div>`;
     const oppdater = () => tegn(false);
     ['fkRasjon', 'fkGrunnlag'].forEach(id => $(id) && ($(id).onchange = () => tegn(true)));
-    // Prosent og kg henger sammen: prosent av snittet for kraftfôret i planen
-    $('fkAndel').oninput = () => { const k = kraftSnitt(); if (k > 0) $('fkBlandKraft').value = komma(Math.round(k * tall($('fkAndel').value) / 10) / 10); oppdater(); };
-    $('fkBlandKraft').oninput = () => { const k = kraftSnitt(); if (k > 0) $('fkAndel').value = komma(Math.round(tall($('fkBlandKraft').value) / k * 100)); oppdater(); };
+    $('fkBlandKraft').oninput = oppdater;
     $('brukFkPlan').onclick = bruk;
     tegn(true);
   }
@@ -172,8 +169,8 @@
   const verdi = (liste, g) => g === 'snitt' ? snitt(liste) : (liste[+g] ?? snitt(liste));
   const komma = v => String(v).replace('.', ',');
   const kraftSnitt = () => { const k = rasjonNå()?.fôr.find(f => f.kraft); return k ? snitt(k.kg) : 0; };
-  // Standard: samme andel i blandingen som i fôrplanen ellers (30 % hvis ikke valgt)
-  const standardAndel = () => Math.round((1 - robotAndel(data.resepter[aktiv])) * 100);
+  // Standard: mengden som er valgt i fôrplanen, ellers 30 % av snittet for kraftfôret
+  const standardKg = () => { const v = blandKg(data.resepter[aktiv]); return v != null ? v : Math.round(kraftSnitt() * 3) / 10; };
   // Fôrmidler i resepten som en linje i planen kan kobles til
   function kandidater(f) {
     const r = data.resepter[aktiv];
@@ -187,7 +184,7 @@
   }
   function tegn(nyKraft) {
     const ras = rasjonNå(), g = $('fkGrunnlag').value;
-    if (nyKraft) { $('fkAndel').value = komma(standardAndel()); $('fkBlandKraft').value = komma(Math.round(kraftSnitt() * standardAndel() / 10) / 10); }
+    if (nyKraft) $('fkBlandKraft').value = komma(standardKg());
     const blandKraft = tall($('fkBlandKraft').value);
     const valgt = {}; $('fkTabell').querySelectorAll('select[data-f]').forEach(s => valgt[s.dataset.f] = s.value);
     const rader = ras.fôr.map((f, i) => {
@@ -245,7 +242,7 @@
     r.ytelse = r.ytelse || {};
     const k0 = ras.fôr.find(f => f.kraft);
     if (plan.ytelse) r.ytelse.aar = String(plan.ytelse);
-    if (k0 && kraftSnitt() > 0) r.ytelse.blandAndel = komma(Math.round(blandKraft / kraftSnitt() * 100));
+    if (k0) r.ytelse.blandKg = komma(blandKraft);
     if (plan.fett) r.ytelse.fett = String(plan.fett).replace('.', ',');
     if (plan.prot) r.ytelse.prot = String(plan.prot).replace('.', ',');
     if (k) {
