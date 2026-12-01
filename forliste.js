@@ -245,11 +245,14 @@
     if (k0) r.ytelse.blandKg = komma(blandKraft);
     if (plan.fett) r.ytelse.fett = String(plan.fett).replace('.', ',');
     if (plan.prot) r.ytelse.prot = String(plan.prot).replace('.', ',');
+    const tidligereNye = r.fkPlan?.nye || [];
     if (k) {
       const robot = k.kg.map(v => Math.max(0, v - blandKraft));
       r.robotKraft = { navn: kraftNavn, kgPerDyr: Math.round(snitt(robot) * 10) / 10 };
       r.fkPlan = { brukt: true, navn: ras.navn, lest: iDag(), kraft: kraftNavn, blandKraft, total: k.kg, dager: plan.dager, melk: plan.melk, robot: robot.map(v => Math.round(v * 10) / 10), ytelse: plan.ytelse };
     } else r.fkPlan = { brukt: true, navn: ras.navn, lest: iDag(), dager: plan.dager, melk: plan.melk, robot: [], ytelse: plan.ytelse };
+    // Husk hvilke fôrmidler planen la til i resepten (fjernes når fôrplanen nullstilles)
+    r.fkPlan.nye = [...new Set([...nye.map(i => i.navn), ...tidligereNye])].filter(n => r.ingredienser.some(i => lagerNøkkel(i.navn) === lagerNøkkel(n)));
     lagre(); lastInn();
     visFane('blanding');
     kortMelding('registrerMelding', `✓ Fôrplanen «${ras.navn}» er lagt inn. Sjekk «vekta skal vise» og kraftfôret i roboten.`, 10000);
