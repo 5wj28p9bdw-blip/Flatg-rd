@@ -14,7 +14,7 @@ const MELK_MERKER = [
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener }], rekke: [id, …] } – av = melkes ikke nå
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {};
   const kuer = Array.from({ length: MELK_PLASSER }, (_, i) => {
@@ -40,6 +40,20 @@ const melkNavn = k => k.navn.trim() || (kuNr(k) ? 'Nr. ' + kuNr(k) : 'Plass ' + 
 const melkFullt = k => k.navn.trim() && kuNr(k) ? `${k.navn.trim()} ${kuNr(k)}` : melkNavn(k);
 // Det som ikke alt står i navnet: nummer og plass
 const melkUnder = k => [k.navn.trim() && kuNr(k) && 'Nr. ' + esc(kuNr(k)), melkNavn(k) !== 'Plass ' + k.plass && 'Plass ' + k.plass].filter(Boolean);
+
+// ---------- Spener ----------
+// k.spener = { hb: 's', … }: s = separatmelkes, t = melkes ikke. Spener som ikke står der, melkes vanlig.
+const SPENER = [['vf', 'venstre foran'], ['hf', 'høyre foran'], ['vb', 'venstre bak'], ['hb', 'høyre bak']];
+const spenerMed = (k, v) => SPENER.filter(([s]) => (k.spener?.[s] || '') === v).map(([, navn]) => navn);
+function speneTekst(k) {
+  const vanlig = spenerMed(k, '').length, sep = spenerMed(k, 's'), tørr = spenerMed(k, 't');
+  if (vanlig === 4) return '';
+  return [vanlig ? `melkes vanlig på ${vanlig} ${vanlig === 1 ? 'spene' : 'spener'}` : 'ingen spener melkes vanlig',
+    sep.length && 'separat: ' + sep.join(', '), tørr.length && 'melkes ikke: ' + tørr.join(', ')].filter(Boolean).join(' · ');
+}
+// Liten tegning av juret: foran øverst, bak nederst
+const speneTegning = k => speneTekst(k) ? `<span class="jur" aria-hidden="true">${SPENER.map(([s]) => {
+  const v = k.spener?.[s] || ''; return `<i class="sp${v}">${v === 's' ? 'S' : v === 't' ? '×' : ''}</i>`; }).join('')}</span>` : '';
 
 // ---------- Når melka kan på tanken igjen ----------
 // Regnes i melkinger med to om dagen: melkingsnummer = 2 × dagnummer + (0 morgen, 1 kveld). Fra kl. 12 regnes det som kveld.
@@ -105,9 +119,9 @@ function visMelking() {
   const bås = k => {
     const nr = nrFor(k), merker = merkerFor(k);
     return `<button class="bås ${k.plass > 8 ? 'v' : 'h'}${k.av ? ' av' : ''}${sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : ''}" data-ku="${k.id}"
-      aria-label="Plass ${k.plass}: ${esc(melkFullt(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase() + (x.dato ? ', ' + tankTekst(k, x) : '')).join('')}">
+      aria-label="Plass ${k.plass}: ${esc(melkFullt(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase() + (x.dato ? ', ' + tankTekst(k, x) : '')).join('')}${speneTekst(k) ? ', ' + speneTekst(k) : ''}">
       <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i>${merker.map(x => x.ikon).join('')}</i>` : ''}</span>
-      <span class="mnr o${k.organ}">${nr || '–'}</span></button>`;
+      <span class="mnrkol"><span class="mnr o${k.organ}">${nr || '–'}</span>${speneTegning(k)}</span></button>`;
   };
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
   const side = (fra, til) => m.kuer.slice(fra - 1, til).reverse().map(bås).join('');
@@ -125,7 +139,7 @@ function visMelking() {
     <button class="melk-navn" data-ku="${k.id}"><b>${esc(melkNavn(k))}</b><small>${[...melkUnder(k), esc(k.merknad)].filter(Boolean).join(' · ')}</small>${
       merkerFor(k).map(x => x.dato
         ? `<em class="merke ${tankKlar(k) ? 'klar' : x.felt}">${tankKlar(k) ? '✓' : x.ikon} ${x.kort}: ${tankTekst(k, x)}</em>`
-        : `<em class="merke ${x.felt}">${x.ikon} ${x.navn}</em>`).join('')}</button>
+        : `<em class="merke ${x.felt}">${x.ikon} ${x.navn}</em>`).join('')}${speneTekst(k) ? `<em class="merke spener">${speneTegning(k)}<span>${speneTekst(k).replace(/^./, c => c.toUpperCase())}</span></em>` : ''}</button>
     <button class="ikon" data-flytt="-1" aria-label="Flytt ${esc(melkNavn(k))} opp"${i > 1 ? '' : ' disabled'}>▲</button>
     <button class="ikon" data-flytt="1" aria-label="Flytt ${esc(melkNavn(k))} ned"${i < rader.length - 1 ? '' : ' disabled'}>▼</button>
     <span class="dra" aria-hidden="true">≡</span></li>`;
@@ -135,6 +149,8 @@ function visMelking() {
     const kuer = ORGANER.flatMap(o => organListe(m, o)).filter(k => k[x.felt]);
     return kuer.length ? `<p class="${x.felt}"><b>${x.ikon} ${x.navn}:</b>${x.dato ? '<br>' : ' '}${kuer.map(k => `${esc(melkFullt(k))} (organ ${k.organ})${x.dato ? ' – ' + tankTekst(k, x) : ''}`).join(x.dato ? '<br>' : ', ')}</p>` : '';
   }).join('');
+  const medSpener = ORGANER.flatMap(o => organListe(m, o)).filter(speneTekst);
+  if (medSpener.length) $('melkMerker').innerHTML += `<p class="spener"><b>Spener:</b><br>${medSpener.map(k => `${esc(melkFullt(k))} (organ ${k.organ}) – ${speneTekst(k)}`).join('<br>')}</p>`;
   const av = m.kuer.filter(k => k.av);
   $('melkAv').innerHTML = av.length ? 'Melkes ikke nå: ' + av.map(k =>
     `<button class="sek liten" data-ku="${k.id}">${esc(melkNavn(k))}</button>`).join(' ') : '';
@@ -149,6 +165,8 @@ function åpneKu(id) {
   $('kuTittel').textContent = 'Plass ' + k.plass;
   $('kuNavn').value = k.navn; $('kuNr').value = kuNr(k);
   SPERRER.forEach(x => { $(x.valg + 'Dato').value = k[x.dato] || ''; $(x.valg + 'Felt').hidden = !k[x.felt]; });
+  SPENER.forEach(([s]) => { $('kuSpene_' + s).value = k.spener?.[s] || ''; });
+  $('kuSpener').open = !!speneTekst(k); visSpeneSvar(k);
   $('kuFørsteMelk').value = k.førsteMelk ?? 2; visRåmelkSvar();
   $('kuMerknad').value = k.merknad; $('kuAv').checked = k.av; $('kuOrgan').value = k.organ;
   MELK_MERKER.forEach(x => { $(x.valg).checked = !!k[x.felt]; });
@@ -167,6 +185,12 @@ $('kuNavn').oninput = e => endreKu(k => { k.navn = e.target.value; });
 $('kuNr').oninput = e => endreKu(k => { k.nr = e.target.value; });
 // Halvskrevne datoer (år 0002 o.l.) regnes som tomme, så kua aldri ser klar ut ved en feil
 SPERRER.forEach(x => { $(x.valg + 'Dato').oninput = e => endreKu(k => { k[x.dato] = e.target.value >= '2020' && e.target.value.length === 10 ? e.target.value : ''; if (x.felt === 'råmelk') settRåTank(k); }); });
+function visSpeneSvar(k) { $('kuSpeneSvar').textContent = speneTekst(k) || 'alle fire melkes vanlig'; }
+SPENER.forEach(([s]) => { $('kuSpene_' + s).onchange = e => endreKu(k => {
+  const { [s]: gammel, ...resten } = k.spener || {};
+  k.spener = e.target.value ? { ...resten, [s]: e.target.value } : resten;
+  visSpeneSvar(k);
+}); });
 $('kuFørsteMelk').onchange = e => endreKu(k => { k.førsteMelk = +e.target.value; settRåTank(k); });
 $('kuMerknad').oninput = e => endreKu(k => { k.merknad = e.target.value; });
 $('kuAv').onchange = e => endreKu(k => { k.av = e.target.checked; });
