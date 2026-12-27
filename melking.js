@@ -1,14 +1,16 @@
-// Melkerekkefølge: kart over fjøset (16 melkeplasser, 8 på hver side av fôrbrettet, og 4 båser og en todelt binge ovenfor gangen, og to binger på hver side i enden) og én liste per melkeorgan som kuene kan dras i og mellom.
+// Melkerekkefølge: kart over fjøset (16 melkeplasser, 8 på hver side av fôrbrettet, og 4 båser og en todelt binge ovenfor gangen, to binger på hver side i enden og tre kalvebokser nederst til venstre) og én liste per melkeorgan som kuene kan dras i og mellom.
 // Bruker globale funksjoner/variabler fra index.html (data, lagre, esc, $).
 // Lagres sammen med lageret (synkroniseres) under en egen nøkkel, slik som normene.
 const MELK_NØKKEL = '_melking';
 const MELK_PLASSER = 16, ALLE_PLASSER = 20;
-const BINGER = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'];   // 1–2 ovenfor gangen, i enden: 3–4 til venstre og 5–6 til høyre
-const ENDEBINGER = BINGER.slice(2);
+const KALVEBOKSER = ['k1', 'k2', 'k3'];
+const BINGER = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', ...KALVEBOKSER];   // 1–2 ovenfor gangen, i enden: 3–4 til venstre og 5–6 til høyre
+const ENDEBINGER = BINGER.slice(2, 6);
 // Dyr på plass 17–20 og i bingen ligger under egen nøkkel, så telefoner med eldre versjon (kjenner bare 16 plasser) ikke sletter dem
 const FJØS_NØKKEL = '_fjøs';
 const ENDE_NØKKEL = '_fjøsEnde';   // endebingene har egen nøkkel av samme grunn: versjon 58–61 kjenner bare binge 1 og 2
-const plassNavn = p => BINGER.includes(p) ? 'Binge ' + p[1] : 'Plass ' + p;
+const KALV_NØKKEL = '_kalvebokser';   // versjon 63 kjenner ikke kalveboksene
+const plassNavn = p => KALVEBOKSER.includes(p) ? 'Kalveboks ' + p[1] : BINGER.includes(p) ? 'Binge ' + p[1] : 'Plass ' + p;
 const tomPlass = (id, plass) => ({ id, plass, navn: '', nr: '', merknad: '', av: true });
 const nyttDyrId = () => Date.now();
 const ORGANER = [1, 2, 3];
@@ -25,9 +27,9 @@ let kartRediger = false;   // kartet er låst: et trykk huker av kua som melket.
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
 // { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener, melket }], rekke: [id, …] } – av = melkes ikke nå
-// plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) eller 'b1'–'b6' (binger, flere dyr i hver)
+// plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) 'b1'–'b6' (binger) eller 'k1'–'k3' (kalvebokser); flere dyr i hver binge og boks
 function melkData() {
-  const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || []), ...(data.lager[ENDE_NØKKEL]?.kuer || [])];
+  const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || []), ...(data.lager[ENDE_NØKKEL]?.kuer || []), ...(data.lager[KALV_NØKKEL]?.kuer || [])];
   const iBinge = alle.filter(k => BINGER.includes(k.plass)).map(k => ({ ...k }));
   const brukt = new Set(alle.map(k => k.id));
   const båser = Array.from({ length: ALLE_PLASSER }, (_, i) => {
@@ -49,9 +51,10 @@ function endreMelk(fn) {
   fn(m);
   const iMelking = k => k.plass <= MELK_PLASSER;   // 'b1' <= 16 er usant
   data.lager[MELK_NØKKEL] = { kuer: m.kuer.filter(iMelking), rekke: m.rekke };
-  const iEnden = k => ENDEBINGER.includes(k.plass);
-  data.lager[FJØS_NØKKEL] = { kuer: m.kuer.filter(k => !iMelking(k) && !iEnden(k)) };
+  const iEnden = k => ENDEBINGER.includes(k.plass), iBoks = k => KALVEBOKSER.includes(k.plass);
+  data.lager[FJØS_NØKKEL] = { kuer: m.kuer.filter(k => !iMelking(k) && !iEnden(k) && !iBoks(k)) };
   data.lager[ENDE_NØKKEL] = { kuer: m.kuer.filter(iEnden) };
+  data.lager[KALV_NØKKEL] = { kuer: m.kuer.filter(iBoks) };
   lagre(); visMelking();
 }
 const kuNr = k => String(k.nr || '').trim();
@@ -163,9 +166,9 @@ function visMelking() {
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
   const side = (fra, til) => m.kuer.filter(k => k.plass >= fra && k.plass <= til).reverse().map(bås).join('');
   const tilstand = k => sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : '';
-  const binge = b => `<div class="binge"><span class="binge-topp"><b>${plassNavn(b)}</b></span>${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
+  const binge = b => `<div class="binge"><span class="binge-topp"><b>${KALVEBOKSER.includes(b) ? 'Boks ' + b[1] : plassNavn(b)}</b></span>${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
       ${nrMerke(k, nrFor(k))}<span>${esc(harNavn(k) ? melkFullt(k) : 'Uten navn')}${merkerFor(k).length ? ' ' + merkerFor(k).map(x => x.ikon).join('') : ''}</span></button>`).join('')}
-    ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ Dyr</button>` : ''}</div>`;
+    ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ ${KALVEBOKSER.includes(b) ? 'Kalv' : 'Dyr'}</button>` : ''}</div>`;
   $('fjøsKart').innerHTML = `<div class="binger">${binge('b2')}${binge('b1')}</div>
     <div class="fôrbrett"><span>Fôrbrett</span></div>
     <div class="båsrad ekstra">${side(17, 20)}</div>
@@ -173,7 +176,8 @@ function visMelking() {
     <div class="båsrad">${side(9, 16)}</div>
     <div class="båsrad">${side(1, 8)}</div>
     <div class="binger ende">${binge('b4')}${binge('b3')}</div>
-    <div class="binger ende høyre">${binge('b6')}${binge('b5')}</div>`;
+    <div class="binger ende høyre">${binge('b6')}${binge('b5')}</div>
+    <div class="kalver" role="group" aria-label="Kalvebokser"><div class="gang">Gang</div><div class="kalvebokser">${KALVEBOKSER.map(binge).join('')}</div></div>`;
   $('melkListe').innerHTML = rader.map((r, i) => {
     if (typeof r === 'string') {
       const o = +r.slice(1), n = organListe(m, o).length;
@@ -197,7 +201,7 @@ function visMelking() {
   }).join('');
   const medSpener = ORGANER.flatMap(o => organListe(m, o)).filter(speneTekst);
   if (medSpener.length) $('melkMerker').innerHTML += `<p class="spener"><b>Spener:</b><br>${medSpener.map(k => `${esc(melkFullt(k))} (organ ${k.organ}) – ${speneTekst(k)}`).join('<br>')}</p>`;
-  const av = m.kuer.filter(k => k.av && (k.plass <= MELK_PLASSER || !erTom(k)));
+  const av = m.kuer.filter(k => k.av && !KALVEBOKSER.includes(k.plass) && (k.plass <= MELK_PLASSER || !erTom(k)));
   $('melkAv').innerHTML = av.length ? 'Melkes ikke nå: ' + (melkRediger ? av.map(k =>
     `<button class="sek liten" data-ku="${k.id}">${esc(melkNavn(k))}</button>`).join(' ') : av.map(k => esc(melkNavn(k))).join(', ')) : '';
 }
@@ -326,7 +330,7 @@ $('kuFjern').onclick = () => {
   const før = JSON.stringify(data), id = melkValgt;
   $('kuDialog').close();
   endreMelk(m => { m.kuer = m.kuer.filter(x => x.id !== id || !BINGER.includes(x.plass)); });
-  visAngre('Dyret er tatt ut av bingen', JSON.parse(før), aktiv);
+  visAngre('Dyret er fjernet fra kartet', JSON.parse(før), aktiv);
 };
 
 // ---------- Dra opp og ned, også mellom organene ----------

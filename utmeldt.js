@@ -61,7 +61,7 @@ function settTilbake(id) {
   });
   if (post.brunst) endreBrunst(b => { b.dyr.push(post.brunst); });
   lagre(); visUtmeldt();
-  visAngre(`${post.navn} er satt tilbake${hvor.replace('på binge', 'i binge')}`, JSON.parse(før), aktiv);
+  visAngre(`${post.navn} er satt tilbake${hvor.replace(/^ på (?=binge|kalveboks)/, ' i ')}`, JSON.parse(før), aktiv);
 }
 
 function visUtmeldt() {
