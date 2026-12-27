@@ -18,6 +18,7 @@ const MELK_MERKER = [
   { felt: 'kalv',    ikon: '🍼', navn: 'Til kalvedrikke',      valg: 'kuKalv' },
 ];
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
+let melkRediger = false;   // listen er låst til noen trykker «Rediger»
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
 // { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener }], rekke: [id, …] } – av = melkes ikke nå
@@ -130,7 +131,10 @@ function settMelkRader(rader) {
 
 function visMelking() {
   if (melkDrar) return;
-  const m = melkData(), rader = melkRader(m);
+  const m = melkData(), rader = melkRader(m), tagg = melkRediger ? 'button' : 'div';
+  $('melkRediger').textContent = melkRediger ? '✓ Ferdig' : '✏️ Rediger';
+  $('melkRediger').classList.toggle('sek', !melkRediger);
+  $('melkHint').textContent = melkRediger ? 'Dra i ≡ for å flytte en ku opp, ned eller til et annet organ. Endringer lagres med en gang.' : 'Listen er låst. Trykk «Rediger» for å endre den.';
   const nrFor = k => organListe(m, k.organ).indexOf(k) + 1;
   const bås = k => {
     const nr = nrFor(k), merker = merkerFor(k);
@@ -154,18 +158,18 @@ function visMelking() {
   $('melkListe').innerHTML = rader.map((r, i) => {
     if (typeof r === 'string') {
       const o = +r.slice(1), n = organListe(m, o).length;
-      return `<li class="organ o${o}" data-rad="${r}"><b>Organ ${o}</b><span>${n ? n + (n === 1 ? ' ku' : ' kuer') : 'Ingen kuer – dra en hit'}</span></li>`;
+      return `<li class="organ o${o}" data-rad="${r}"><b>Organ ${o}</b><span>${n ? n + (n === 1 ? ' ku' : ' kuer') : melkRediger ? 'Ingen kuer – dra en hit' : 'Ingen kuer'}</span></li>`;
     }
     const k = m.kuer.find(x => x.id === r);
     return `<li data-rad="${r}">
     <span class="mnr o${k.organ}">${nrFor(k)}</span>
-    <button class="melk-navn" data-ku="${k.id}"><b>${esc(melkNavn(k))}</b><small>${[...melkUnder(k), esc(k.merknad)].filter(Boolean).join(' · ')}</small>${
+    <${tagg} class="melk-navn"${melkRediger ? ` data-ku="${k.id}"` : ''}><b>${esc(melkNavn(k))}</b><small>${[...melkUnder(k), esc(k.merknad)].filter(Boolean).join(' · ')}</small>${
       merkerFor(k).map(x => x.dato
         ? `<em class="merke ${tankKlar(k) ? 'klar' : x.felt}">${tankKlar(k) ? '✓' : x.ikon} ${x.kort}: ${tankTekst(k, x)}</em>`
-        : `<em class="merke ${x.felt}">${x.ikon} ${x.navn}</em>`).join('')}${speneTekst(k) ? `<em class="merke spener">${speneTegning(k)}<span>${speneTekst(k).replace(/^./, c => c.toUpperCase())}</span></em>` : ''}</button>
+        : `<em class="merke ${x.felt}">${x.ikon} ${x.navn}</em>`).join('')}${speneTekst(k) ? `<em class="merke spener">${speneTegning(k)}<span>${speneTekst(k).replace(/^./, c => c.toUpperCase())}</span></em>` : ''}</${tagg}>${melkRediger ? `
     <button class="ikon" data-flytt="-1" aria-label="Flytt ${esc(melkNavn(k))} opp"${i > 1 ? '' : ' disabled'}>▲</button>
     <button class="ikon" data-flytt="1" aria-label="Flytt ${esc(melkNavn(k))} ned"${i < rader.length - 1 ? '' : ' disabled'}>▼</button>
-    <span class="dra" aria-hidden="true">≡</span></li>`;
+    <span class="dra" aria-hidden="true">≡</span>` : ''}</li>`;
   }).join('');
   // Samlet oversikt over kuene som må behandles for seg
   $('melkMerker').innerHTML = MELK_MERKER.map(x => {
@@ -175,8 +179,8 @@ function visMelking() {
   const medSpener = ORGANER.flatMap(o => organListe(m, o)).filter(speneTekst);
   if (medSpener.length) $('melkMerker').innerHTML += `<p class="spener"><b>Spener:</b><br>${medSpener.map(k => `${esc(melkFullt(k))} (organ ${k.organ}) – ${speneTekst(k)}`).join('<br>')}</p>`;
   const av = m.kuer.filter(k => k.av && (k.plass <= MELK_PLASSER || !erTom(k)));
-  $('melkAv').innerHTML = av.length ? 'Melkes ikke nå: ' + av.map(k =>
-    `<button class="sek liten" data-ku="${k.id}">${esc(melkNavn(k))}</button>`).join(' ') : '';
+  $('melkAv').innerHTML = av.length ? 'Melkes ikke nå: ' + (melkRediger ? av.map(k =>
+    `<button class="sek liten" data-ku="${k.id}">${esc(melkNavn(k))}</button>`).join(' ') : av.map(k => esc(melkNavn(k))).join(', ')) : '';
 }
 
 // ---------- Rediger en ku ----------
@@ -251,11 +255,16 @@ $('kuPlass').onchange = e => {
 };
 $('kuDialog').onclick = e => { if (e.target === $('kuDialog')) $('kuDialog').close(); };   // trykk utenfor lukker
 
+// Låses igjen når du går ut av fanen eller appen, så listen ikke endres ved et uhell
+function låsMelkeliste() { if (melkRediger && !melkDrar) { melkRediger = false; visMelking(); } }
+$('melkRediger').onclick = () => { melkRediger = !melkRediger; visMelking(); };
+
 $('melking').addEventListener('click', e => {
   const ku = e.target.closest('[data-ku]');
   if (ku) return åpneKu(+ku.dataset.ku);
   const b = e.target.closest('[data-flytt]');
   if (!b) return;
+  if (!melkRediger) return;
   const id = +b.closest('li').dataset.rad, d = +b.dataset.flytt;
   const rader = melkRader(melkData()), i = rader.indexOf(id);
   if (i < 0 || i + d < 1 || i + d >= rader.length) return;
@@ -288,7 +297,7 @@ $('kuFjern').onclick = () => {
 // ---------- Dra opp og ned, også mellom organene ----------
 $('melkListe').addEventListener('pointerdown', e => {
   const li = e.target.closest('.dra')?.closest('li');
-  if (!li || melkDrar || e.button) return;
+  if (!li || !melkRediger || melkDrar || e.button) return;
   e.preventDefault();
   melkDrar = true;
   const rader = [...$('melkListe').children], fra = rader.indexOf(li);
@@ -339,6 +348,6 @@ visMelking();
 if (!$('idag').hidden) visIdag();
 // Appen kan stå åpen over natten: tegn på nytt når den hentes fram, så dagene stemmer
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) return låsMelkeliste();
   visMelking(); if (!$('idag').hidden) visIdag();
 });

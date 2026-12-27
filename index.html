@@ -107,6 +107,7 @@
   #faner button[aria-current="page"] { color:#fff; border-bottom-color:#fff; }
   #faneListe label.valg { min-height:44px; margin:0; border-bottom:1px solid #eee; }
   .tittelrad { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  #melkRediger { min-height:44px; }
   .tittelrad h2 { margin:0; } .tittelrad select { width:auto; max-width:100%; }
   .steg h2 { display:flex; align-items:center; gap:10px; }
   .steg .nr { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--grønn); color:#fff; font-size:.95rem; }
@@ -262,8 +263,8 @@
     <div id="fjøsKart"></div>
   </section>
   <section>
-    <h2>Melkerekkefølge</h2>
-    <p class="hint ikke-utskrift" style="margin-top:0">Dra i ≡ for å flytte en ku opp, ned eller til et annet organ.</p>
+    <div class="tittelrad"><h2>Melkerekkefølge</h2><button id="melkRediger" class="sek ikke-utskrift"></button></div>
+    <p class="hint ikke-utskrift" id="melkHint" style="margin-top:0"></p>
     <div id="melkMerker"></div>
     <ol id="melkListe"></ol>
     <p class="hint" id="melkAv"></p>
@@ -739,7 +740,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '59 (27.12.2026)';
+const VERSJON = '60 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3295,6 +3296,7 @@ $('faneListe').onchange = () => {
 function visFane(f) {
   if (!FANER.includes(f)) f = 'idag';
   if (f === 'idag') visIdag();
+  if (f !== 'melking') window.låsMelkeliste?.();
   if (f === 'melking') window.visMelking?.();
   if (f === 'brunst' && window.visBrunst) { brStandardDato(); visBrunst(); }
   $('reseptChips').hidden = !['blanding', 'plan', 'lager'].includes(f);
