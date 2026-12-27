@@ -1,11 +1,13 @@
-// Melkerekkefølge: kart over fjøset (16 melkeplasser, 8 på hver side av fôrbrettet, og 4 båser og en todelt binge ovenfor gangen) og én liste per melkeorgan som kuene kan dras i og mellom.
+// Melkerekkefølge: kart over fjøset (16 melkeplasser, 8 på hver side av fôrbrettet, og 4 båser og en todelt binge ovenfor gangen, og to binger på hver side i enden) og én liste per melkeorgan som kuene kan dras i og mellom.
 // Bruker globale funksjoner/variabler fra index.html (data, lagre, esc, $).
 // Lagres sammen med lageret (synkroniseres) under en egen nøkkel, slik som normene.
 const MELK_NØKKEL = '_melking';
 const MELK_PLASSER = 16, ALLE_PLASSER = 20;
-const BINGER = ['b1', 'b2'];
+const BINGER = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'];   // 1–2 ovenfor gangen, i enden: 3–4 til venstre og 5–6 til høyre
+const ENDEBINGER = BINGER.slice(2);
 // Dyr på plass 17–20 og i bingen ligger under egen nøkkel, så telefoner med eldre versjon (kjenner bare 16 plasser) ikke sletter dem
 const FJØS_NØKKEL = '_fjøs';
+const ENDE_NØKKEL = '_fjøsEnde';   // endebingene har egen nøkkel av samme grunn: versjon 58–61 kjenner bare binge 1 og 2
 const plassNavn = p => BINGER.includes(p) ? 'Binge ' + p[1] : 'Plass ' + p;
 const tomPlass = (id, plass) => ({ id, plass, navn: '', nr: '', merknad: '', av: true });
 const nyttDyrId = () => Date.now();
@@ -23,9 +25,9 @@ let kartRediger = false;   // kartet er låst: et trykk huker av kua som melket.
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
 // { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener, melket }], rekke: [id, …] } – av = melkes ikke nå
-// plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) eller 'b1'/'b2' (bingen, flere dyr i hver)
+// plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) eller 'b1'–'b6' (binger, flere dyr i hver)
 function melkData() {
-  const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || [])];
+  const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || []), ...(data.lager[ENDE_NØKKEL]?.kuer || [])];
   const iBinge = alle.filter(k => BINGER.includes(k.plass)).map(k => ({ ...k }));
   const brukt = new Set(alle.map(k => k.id));
   const båser = Array.from({ length: ALLE_PLASSER }, (_, i) => {
@@ -47,7 +49,9 @@ function endreMelk(fn) {
   fn(m);
   const iMelking = k => k.plass <= MELK_PLASSER;   // 'b1' <= 16 er usant
   data.lager[MELK_NØKKEL] = { kuer: m.kuer.filter(iMelking), rekke: m.rekke };
-  data.lager[FJØS_NØKKEL] = { kuer: m.kuer.filter(k => !iMelking(k)) };
+  const iEnden = k => ENDEBINGER.includes(k.plass);
+  data.lager[FJØS_NØKKEL] = { kuer: m.kuer.filter(k => !iMelking(k) && !iEnden(k)) };
+  data.lager[ENDE_NØKKEL] = { kuer: m.kuer.filter(iEnden) };
   lagre(); visMelking();
 }
 const kuNr = k => String(k.nr || '').trim();
@@ -167,7 +171,9 @@ function visMelking() {
     <div class="båsrad ekstra">${side(17, 20)}</div>
     <div class="gang">Gang</div><div class="gang">Gang</div>
     <div class="båsrad">${side(9, 16)}</div>
-    <div class="båsrad">${side(1, 8)}</div>`;
+    <div class="båsrad">${side(1, 8)}</div>
+    <div class="binger ende">${binge('b4')}${binge('b3')}</div>
+    <div class="binger ende høyre">${binge('b6')}${binge('b5')}</div>`;
   $('melkListe').innerHTML = rader.map((r, i) => {
     if (typeof r === 'string') {
       const o = +r.slice(1), n = organListe(m, o).length;
