@@ -145,12 +145,39 @@
   #angreToast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:90; background:#222; color:#fff; border-radius:10px; padding:8px 8px 8px 14px; display:flex; align-items:center; gap:14px; box-shadow:0 4px 16px #0004; max-width:calc(100% - 24px); }
   #angreToast[hidden] { display:none; }
   #angreToast button { background:#8fd19e; color:#10261a; font-weight:700; padding:8px 14px; }
+  @media (max-width:430px) { #faner { padding:0 2px; gap:0; } #faner button { padding:10px 4px; font-size:.8rem; } }
+  /* Melking */
+  #melking { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
+  .mnr { flex:0 0 auto; display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--grønn); color:#fff; font-weight:700; font-variant-numeric:tabular-nums; }
+  #fjøsKart { display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr); background:#e6e3da; border-radius:8px; padding:8px; }
+  .båsrad { display:grid; grid-template-rows:repeat(8,56px); }
+  .fôrbrett { background:#d9c27a; display:grid; place-items:center; }
+  .fôrbrett span { writing-mode:vertical-rl; color:#4d3f10; font-weight:600; letter-spacing:.08em; }
+  .bås { display:flex; align-items:center; gap:4px; background:none; color:#222; border-radius:0; padding:4px; border-top:3px solid #9a968a; text-align:left; }
+  .bås:last-child { border-bottom:3px solid #9a968a; }
+  .bås.h { flex-direction:row-reverse; }
+  .bås .ku { flex:1; align-self:stretch; display:flex; flex-direction:column; justify-content:center; background:#fff; padding:0 8px; line-height:1.2; }
+  .bås.v .ku { border-radius:10px 22px 22px 10px; } .bås.h .ku { border-radius:22px 10px 10px 22px; padding-left:14px; }
+  .bås b, .melk-navn b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bås small, .melk-navn small { color:var(--grå); font-size:.78rem; font-weight:400; }
+  .bås.av .ku { background:#f3f1eb; color:#666; } .bås.av .mnr { background:#77746b; }
+  #melkListe { list-style:none; margin:0; padding:0; position:relative; }
+  #melkListe li { display:flex; align-items:center; gap:4px; min-height:52px; border-bottom:1px solid #eee; background:#fff; }
+  #melkListe .drar { position:relative; z-index:2; box-shadow:0 3px 12px #0004; background:var(--lys); }
+  #melkListe li button.ikon { flex:0 0 40px; min-height:44px; font-size:.9rem; }
+  .melk-navn { flex:1; display:flex; flex-direction:column; background:none; color:#222; text-align:left; padding:6px 8px; min-height:48px; justify-content:center; }
+  .dra { flex:0 0 48px; align-self:stretch; display:grid; place-items:center; font-size:1.7rem; color:#555; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  #kuDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop { background:#0007; }
+  #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
+  @media print { #melkListe .ikon, .dra { display:none !important; } }
 </style>
 </head>
 <body>
 <header><h1>🐄 Fôrblanding</h1></header>
 <nav id="faner" class="ikke-utskrift" aria-label="Sider">
   <button data-fane="idag">I dag</button>
+  <button data-fane="melking">Melking</button>
   <button data-fane="blanding">Blanding</button>
   <button data-fane="plan">Fôrplan</button>
   <button data-fane="lager">Lager</button>
@@ -169,6 +196,34 @@
 </section>
 <div id="idagKort" data-fane="idag"></div>
 
+
+<!-- ================= MELKING ================= -->
+<div data-fane="melking" id="melking">
+  <section>
+    <h2>Fjøset</h2>
+    <p class="hint" style="margin-top:0">Tallet i sirkelen er melkerekkefølgen. Trykk på en ku for å gi den navn.</p>
+    <div id="fjøsKart"></div>
+  </section>
+  <section>
+    <h2>Melkerekkefølge</h2>
+    <p class="hint ikke-utskrift" style="margin-top:0">Dra i ≡ for å flytte en ku opp eller ned.</p>
+    <ol id="melkListe"></ol>
+    <p class="hint" id="melkAv"></p>
+  </section>
+  <dialog id="kuDialog" aria-labelledby="kuTittel">
+    <form method="dialog">
+      <h2 id="kuTittel"></h2>
+      <label for="kuNavn">Navn eller nummer på kua</label>
+      <input id="kuNavn" maxlength="30" autocomplete="off">
+      <label for="kuMerknad">Merknad</label>
+      <input id="kuMerknad" maxlength="80" autocomplete="off" placeholder="f.eks. treg å melke">
+      <label for="kuPlass">Flytt til plass</label>
+      <select id="kuPlass"></select>
+      <label class="valg"><input type="checkbox" id="kuAv"> Melkes ikke nå (sinku eller tom plass)</label>
+      <div class="knapper"><button>Ferdig</button></div>
+    </form>
+  </dialog>
+</div>
 
 <!-- ================= BLANDING ================= -->
 <section data-fane="blanding">
@@ -512,7 +567,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '49 (01.12.2026)';
+const VERSJON = '50 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -639,6 +694,7 @@ function visReseptvalg() {
 }
 
 function lastInn() {
+  window.visMelking?.();
   const r = data.resepter[aktiv];
   $('reseptnavn').value = r.navn ?? '';
   $('antallDyr').value = r.antallDyr ?? '';
@@ -3048,7 +3104,7 @@ document.addEventListener('change', e => {
   setTimeout(() => { if (JSON.stringify(data) !== d) visAngre('Fôrmidlene er slått sammen', JSON.parse(d), a); }, 250);
 }, true);
 
-const FANER = ['idag', 'blanding', 'plan', 'lager', 'logg', 'mer'];
+const FANER = ['idag', 'melking', 'blanding', 'plan', 'lager', 'logg', 'mer'];
 function visFane(f) {
   if (!FANER.includes(f)) f = 'idag';
   if (f === 'idag') visIdag();
@@ -3085,6 +3141,7 @@ async function oppdaterApp() {
 </script>
 <script src="pdfimport.js"></script>
 <script src="forliste.js"></script>
+<script src="melking.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>
