@@ -83,7 +83,7 @@ const speneTegning = k => speneTekst(k) ? `<span class="jur" aria-hidden="true">
 
 // ---------- Når melka kan på tanken igjen ----------
 // Regnes i melkinger med to om dagen: melkingsnummer = 2 × dagnummer + (0 morgen, 1 kveld). Fra kl. 12 regnes det som kveld.
-const RÅMELK_ANTALL = 11;   // så mange melkinger etter kalving er råmelk; den neste kan på tanken
+const RÅMELK_ANTALL = 9;   // så mange melkinger etter kalving er råmelk; den neste kan på tanken
 const melkingAv = (dato, kveld = 0) => { const [å, m, d] = dato.split('-').map(Number); return Date.UTC(å, m - 1, d) / 432e5 + kveld; };
 const melkingNå = () => melkingAv(iDag(), new Date().getHours() >= 12 ? 1 : 0);
 const melkingDag = n => new Date(Math.floor(n / 2) * 864e5).toISOString().slice(0, 10);
