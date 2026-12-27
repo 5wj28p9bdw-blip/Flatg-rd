@@ -4,9 +4,16 @@
 const MELK_NØKKEL = '_melking';
 const MELK_PLASSER = 16;
 const ORGANER = [1, 2, 3];
+// Merker en ku kan ha (flere samtidig); lagres som true/false på kua
+const MELK_MERKER = [
+  { felt: 'medisin', ikon: '💊', navn: 'Medisinsk behandling', valg: 'kuMedisin' },
+  { felt: 'celle',   ikon: '🔬', navn: 'Høyt celletall',       valg: 'kuCelle' },
+  { felt: 'kalv',    ikon: '🍼', navn: 'Til kalvedrikke',      valg: 'kuKalv' },
+];
+const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, merknad, av, organ }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, merknad, av, organ, medisin, celle, kalv }], rekke: [id, …] } – av = melkes ikke nå
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {};
   const kuer = Array.from({ length: MELK_PLASSER }, (_, i) => {
@@ -48,10 +55,10 @@ function visMelking() {
   const m = melkData(), rader = melkRader(m);
   const nrFor = k => organListe(m, k.organ).indexOf(k) + 1;
   const bås = k => {
-    const nr = nrFor(k);
-    return `<button class="bås ${k.plass > 8 ? 'v' : 'h'}${k.av ? ' av' : ''}" data-ku="${k.id}"
-      aria-label="Plass ${k.plass}: ${esc(melkNavn(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}">
-      <span class="ku"><b>${esc(melkNavn(k))}</b>${k.navn.trim() ? `<small>Plass ${k.plass}</small>` : ''}</span>
+    const nr = nrFor(k), merker = merkerFor(k);
+    return `<button class="bås ${k.plass > 8 ? 'v' : 'h'}${k.av ? ' av' : ''}${k.medisin ? ' medisin' : ''}" data-ku="${k.id}"
+      aria-label="Plass ${k.plass}: ${esc(melkNavn(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase()).join('')}">
+      <span class="ku"><b>${esc(melkNavn(k))}</b>${k.navn.trim() ? `<small>Plass ${k.plass}</small>` : ''}${merker.length ? `<i>${merker.map(x => x.ikon).join(' ')}</i>` : ''}</span>
       <span class="mnr o${k.organ}">${nr || '–'}</span></button>`;
   };
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
@@ -67,10 +74,16 @@ function visMelking() {
     const k = m.kuer.find(x => x.id === r);
     return `<li data-rad="${r}">
     <span class="mnr o${k.organ}">${nrFor(k)}</span>
-    <button class="melk-navn" data-ku="${k.id}"><b>${esc(melkNavn(k))}</b><small>${[k.navn.trim() && 'Plass ' + k.plass, esc(k.merknad)].filter(Boolean).join(' · ')}</small></button>
+    <button class="melk-navn" data-ku="${k.id}"><b>${esc(melkNavn(k))}</b><small>${[k.navn.trim() && 'Plass ' + k.plass, esc(k.merknad)].filter(Boolean).join(' · ')}</small>${
+      merkerFor(k).map(x => `<em class="merke ${x.felt}">${x.ikon} ${x.navn}</em>`).join('')}</button>
     <button class="ikon" data-flytt="-1" aria-label="Flytt ${esc(melkNavn(k))} opp"${i > 1 ? '' : ' disabled'}>▲</button>
     <button class="ikon" data-flytt="1" aria-label="Flytt ${esc(melkNavn(k))} ned"${i < rader.length - 1 ? '' : ' disabled'}>▼</button>
     <span class="dra" aria-hidden="true">≡</span></li>`;
+  }).join('');
+  // Samlet oversikt over kuene som må behandles for seg
+  $('melkMerker').innerHTML = MELK_MERKER.map(x => {
+    const kuer = ORGANER.flatMap(o => organListe(m, o)).filter(k => k[x.felt]);
+    return kuer.length ? `<p class="${x.felt}"><b>${x.ikon} ${x.navn}:</b> ${kuer.map(k => `${esc(melkNavn(k))} (organ ${k.organ})`).join(', ')}</p>` : '';
   }).join('');
   const av = m.kuer.filter(k => k.av);
   $('melkAv').innerHTML = av.length ? 'Melkes ikke nå: ' + av.map(k =>
@@ -85,6 +98,7 @@ function åpneKu(id) {
   melkValgt = id;
   $('kuTittel').textContent = 'Plass ' + k.plass;
   $('kuNavn').value = k.navn; $('kuMerknad').value = k.merknad; $('kuAv').checked = k.av; $('kuOrgan').value = k.organ;
+  MELK_MERKER.forEach(x => { $(x.valg).checked = !!k[x.felt]; });
   $('kuPlass').innerHTML = m.kuer.map(x => `<option value="${x.plass}"${x === k ? ' selected' : ''}>Plass ${x.plass}${
     x === k ? ' (står her)' : x.navn.trim() ? ' – bytt med ' + esc(x.navn) : ''}</option>`).join('');
   $('kuDialog').showModal();
@@ -93,6 +107,7 @@ const endreKu = fn => endreMelk(m => { const k = m.kuer.find(x => x.id === melkV
 $('kuNavn').oninput = e => endreKu(k => { k.navn = e.target.value; });
 $('kuMerknad').oninput = e => endreKu(k => { k.merknad = e.target.value; });
 $('kuAv').onchange = e => endreKu(k => { k.av = e.target.checked; });
+MELK_MERKER.forEach(x => { $(x.valg).onchange = e => endreKu(k => { k[x.felt] = e.target.checked; }); });
 // Ny ku på et organ kommer sist i køen der
 $('kuOrgan').onchange = e => endreKu((k, m) => { k.organ = +e.target.value; m.rekke = [...m.rekke.filter(id => id !== k.id), k.id]; });
 $('kuPlass').onchange = e => {
