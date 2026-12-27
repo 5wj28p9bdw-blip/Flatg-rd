@@ -217,9 +217,15 @@
   #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
-  #kuDialog, #dyrDialog, #utDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
-  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop { background:#0007; }
+  #kuDialog, #dyrDialog, #utDialog, #ringDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
+  /* Kommentarer og påminnelse */
+  #kommTekst { width:100%; font:inherit; padding:10px; border:1px solid #bbb; border-radius:6px; resize:vertical; } #kommSkjema button { min-height:44px; margin-top:6px; } #kommentarer summary { cursor:pointer; padding:12px 0 4px; color:var(--grønn); font-weight:600; }
+  .enkel-liste { list-style:none; margin:0; padding:0; } .enkel-liste li { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #eee; padding:8px 0; } .enkel-liste li > span:first-child { white-space:pre-wrap; overflow-wrap:anywhere; } .enkel-liste small { display:block; color:var(--grå); } .enkel-liste .slett { min-width:44px; min-height:44px; }
+  #ringKort { background:var(--lys); border-radius:8px; padding:12px; margin-bottom:12px; } #ringKort.na { background:#fde3e0; } #ringKort h3 { margin:0; font-size:1rem; } #ringKort li { flex-wrap:wrap; border-color:#0002; } #ringKort small { color:#4a4a4a; }
+  .ring-knapper { display:flex; flex-wrap:wrap; gap:6px; } .ring-knapper button, #brKal { min-height:44px; } #brKal { width:100%; } #ringDialog .knapper button { flex:1; min-height:52px; }
+  .bås i.tett { letter-spacing:0; font-size:.68rem; } #melking .spark { background:#e9e6df; color:#3d3a30; }
   /* Brunst */
   .kal-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; } .kal-nav b { text-align:center; } .kal-nav button { min-width:48px; min-height:44px; } #kalIdag { width:100%; min-height:44px; margin-top:8px; }
   #brKalender { table-layout:fixed; margin-top:8px; } #brKalender td { vertical-align:top; } #brKalender td + td, #brKalender th + th { border-left:1px solid #ddd; padding-left:10px; }
@@ -261,9 +267,20 @@
 <!-- ================= I DAG ================= -->
 <section class="ikke-utskrift" data-fane="idag" id="idag">
   <h2>I dag</h2>
+  <div id="ringKort" hidden><h3 id="ringTittel"></h3><ul id="ringListe" class="enkel-liste"></ul></div>
   <div id="idagVarsler"></div>
   <div class="knapper"><button id="regAlle" hidden>✓ Registrer alle dagens blandinger</button></div>
   <p class="hint" id="idagMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+</section>
+<section class="ikke-utskrift" data-fane="idag" id="kommentarer">
+  <h2>💬 Kommentar</h2>
+  <form id="kommSkjema">
+    <label for="kommTekst">Skriv en beskjed til de andre i fjøset</label>
+    <textarea id="kommTekst" rows="2" maxlength="500"></textarea>
+    <button>Legg til</button>
+  </form>
+  <ul id="kommListe" class="enkel-liste"></ul>
+  <details id="kommEldre" hidden><summary>Tidligere kommentarer (<span id="kommAntall"></span>)</summary><ul id="kommEldreListe" class="enkel-liste"></ul></details>
 </section>
 <div id="idagKort" data-fane="idag"></div>
 
@@ -314,6 +331,7 @@
         <p id="kuRåmelkSvar" aria-live="polite"></p>
         <p class="hint">11 melkinger er råmelk, med to melkinger om dagen.</p>
       </div>
+      <label class="valg"><input type="checkbox" id="kuSpark"> 🦵 Bruk sparkevern</label>
       <label class="valg"><input type="checkbox" id="kuKalv"> 🍼 Melka går til kalvedrikke</label>
       <details id="kuSpener"><summary><b>Spener:</b> <span id="kuSpeneSvar"></span></summary>
         <div class="spenerutenett">
@@ -335,6 +353,11 @@
   </dialog>
 </div>
 
+<dialog id="ringDialog" class="ikke-utskrift" aria-labelledby="ringDialogTittel">
+  <h2 id="ringDialogTittel">📞 Husk å ringe dyrlegen</h2>
+  <ul id="ringDialogListe" class="enkel-liste"></ul>
+  <div class="knapper"><button id="ringJa">✓ Har ringt</button><button class="sek" id="ringSenere">Ikke ennå</button></div>
+</dialog>
 <dialog id="utDialog" class="ikke-utskrift" aria-labelledby="utTittel">
   <form id="utSkjema" novalidate>
     <h2 id="utTittel">Slaktet eller solgt: <span id="utNavn"></span></h2>
@@ -376,10 +399,12 @@
       </div>
       <div id="brOkseFelt" hidden><label for="brOkse">Okse</label><input id="brOkse" maxlength="40" autocomplete="off" placeholder="navn eller nummer"></div>
       <div id="brMerknadFelt"><label for="brMerknad">Merknad</label><input id="brMerknad" maxlength="100" autocomplete="off" placeholder="f.eks. står, slim, urolig"></div>
+      <label class="valg" id="brRingFelt"><input type="checkbox" id="brRing" checked> Minn meg på å ringe dyrlegen kl. 09.00</label>
       <label class="valg" id="brRåmelkFelt" hidden><input type="checkbox" id="brRåmelk" checked> Merk kua med råmelk fra denne datoen</label>
       <p class="varsel" id="brFeil" role="alert"></p>
       <button class="br-lagre">Lagre</button>
       <p class="hint" id="brMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+      <button type="button" class="sek" id="brKal" hidden>📅 Legg påminnelsen i telefonens kalender</button>
     </form>
   </section>
   <div>
@@ -762,7 +787,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '64 (27.12.2026)';
+const VERSJON = '65 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -889,7 +914,7 @@ function visReseptvalg() {
 }
 
 function lastInn() {
-  window.visMelking?.(); window.visBrunst?.(); window.visUtmeldt?.();
+  window.visMelking?.(); window.visBrunst?.(); window.visUtmeldt?.(); window.visIdagEkstra?.();
   const r = data.resepter[aktiv];
   $('reseptnavn').value = r.navn ?? '';
   $('antallDyr').value = r.antallDyr ?? '';
@@ -3317,7 +3342,7 @@ $('faneListe').onchange = () => {
 };
 function visFane(f) {
   if (!FANER.includes(f)) f = 'idag';
-  if (f === 'idag') visIdag();
+  if (f === 'idag') { visIdag(); window.visIdagEkstra?.(); }
   if (f !== 'melking') window.låsMelkeliste?.();
   if (f === 'melking') window.visMelking?.();
   if (f === 'brunst' && window.visBrunst) { brStandardDato(); visBrunst(); }
@@ -3358,6 +3383,7 @@ async function oppdaterApp() {
 <script src="melking.js"></script>
 <script src="brunst.js"></script>
 <script src="utmeldt.js"></script>
+<script src="idag.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>

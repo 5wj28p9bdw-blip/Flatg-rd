@@ -103,6 +103,8 @@ $('kalNeste').onclick = () => { kalUke++; visKalender(); };
 $('kalIdag').onclick = () => { kalUke = 0; visKalender(); };
 
 // ---------- Registrering ----------
+// Neste gang klokka er 09.00
+function nesteNi() { const nå = new Date(); return (nå.getHours() < 9 ? iDag() : dagPluss(iDag(), 1)) + 'T09:00'; }
 const brType = () => document.querySelector('input[name=brType]:checked').value;
 function visBrFelt() {
   const t = brType(), ku = $('brDyr').value;
@@ -110,6 +112,7 @@ function visBrFelt() {
   $('brTidFelt').hidden = t === 'venter';
   $('brOkseFelt').hidden = t !== 'ins';
   $('brMerknadFelt').hidden = t === 'venter';
+  $('brRingFelt').hidden = t !== 'brunst';
   $('brRåmelkFelt').hidden = !(t === 'kalv' && ku[0] === 'k');
   $('brDatoNavn').textContent = t === 'venter' ? 'Forventet kalvingsdato' : 'Dato';
 }
@@ -130,7 +133,7 @@ $('brSkjema').onsubmit = e => {
   if (!gyldigDato(dato)) return feil('Velg en dato.');
   if (type !== 'venter' && dagerTil(dato) > 0) return feil('Datoen er fram i tid.');
   if (type === 'venter' && dagerTil(dato) < 0) return feil('Forventet kalving må være i dag eller senere.');
-  let hvem = '';
+  let hvem = '', ringId = '';
   endreBrunst(b => {
     let r;
     if (valg === 'ny') b.dyr.push(r = { id: nyId(), ku: null, navn, nr, kalving: '', drektig: false, hendelser: [] });
@@ -144,7 +147,10 @@ $('brSkjema').onsubmit = e => {
     if (type === 'venter') r.kalving = dato;
     else {
       const nyest = r.hendelser.every(x => x.dato <= dato);
-      r.hendelser.push({ id: nyId(), type, dato, tid: +$('brTid').value, okse: type === 'ins' ? $('brOkse').value.trim() : '', merknad: $('brMerknad').value.trim() });
+      // Bare fersk brunst (i dag eller i går), og ikke for dyr som er bekreftet drektige
+      const ring = type === 'brunst' && $('brRing').checked && dagerTil(dato) >= -1 && !r.drektig ? nesteNi() : '', id = nyId();
+      if (ring) ringId = id;
+      r.hendelser.push({ id, ...(ring && { ring }), type, dato, tid: +$('brTid').value, okse: type === 'ins' ? $('brOkse').value.trim() : '', merknad: $('brMerknad').value.trim() });
       r.hendelser = r.hendelser.sort((x, y) => x.dato.localeCompare(y.dato)).slice(-MAKS_HENDELSER);
       // Ny inseminering eller kalving avslutter den forrige drektigheten
       if (nyest && type !== 'brunst') { r.kalving = ''; r.drektig = false; }
@@ -157,6 +163,8 @@ $('brSkjema').onsubmit = e => {
     endreKu(k => { k.råmelk = true; k.kalvet = dato; k.førsteMelk = 2; k.av = false; settRåTank(k); });
     ekstra = ' Hun er merket med råmelk – sjekk første melking under Melking.';
   }
+  if (ringId) ekstra = ` Husk å ringe dyrlegen – påminnelse ${ringDag(nesteNi())} kl. 09.00.`;
+  $('brKal').hidden = !ringId; $('brKal').dataset.id = ringId;
   $('brNavn').value = $('brNr').value = $('brOkse').value = $('brMerknad').value = ''; $('brDyr').value = '';
   brDatoRørt = false; brStandardDato(); visBrFelt();
   kortMelding('brMelding', `✓ Lagret for ${hvem}.${ekstra}`, 8000);

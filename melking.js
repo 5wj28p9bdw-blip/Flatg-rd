@@ -19,6 +19,7 @@ const MELK_MERKER = [
   { felt: 'medisin', ikon: '💊', navn: 'Medisinsk behandling', valg: 'kuMedisin', kort: 'Behandling', dato: 'tank' },
   { felt: 'celle',   ikon: '🔬', navn: 'Høyt celletall',       valg: 'kuCelle' },
   { felt: 'råmelk',  ikon: '🥛', navn: 'Råmelk',               valg: 'kuRåmelk', kort: 'Råmelk', dato: 'kalvet' },
+  { felt: 'spark',   ikon: '🦵', navn: 'Bruk sparkevern',      valg: 'kuSpark' },
   { felt: 'kalv',    ikon: '🍼', navn: 'Til kalvedrikke',      valg: 'kuKalv' },
 ];
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
@@ -26,7 +27,7 @@ let melkRediger = false;   // listen er låst til noen trykker «Rediger»
 let kartRediger = false;   // kartet er låst: et trykk huker av kua som melket. «Rediger» åpner kua i stedet
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener, melket }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, spark, kalv, spener, melket }], rekke: [id, …] } – av = melkes ikke nå
 // plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) 'b1'–'b6' (binger) eller 'k1'–'k3' (kalvebokser); flere dyr i hver binge og boks
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || []), ...(data.lager[ENDE_NØKKEL]?.kuer || []), ...(data.lager[KALV_NØKKEL]?.kuer || [])];
@@ -160,7 +161,7 @@ function visMelking() {
     const nr = nrFor(k), merker = merkerFor(k);
     return `<button class="bås ${k.plass > 8 && k.plass <= MELK_PLASSER ? 'v' : 'h'}${k.av ? ' av' : ''}${sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : ''}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}
       aria-label="Plass ${k.plass}: ${esc(melkFullt(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase() + (x.dato ? ', ' + tankTekst(k, x) : '')).join('')}${speneTekst(k) ? ', ' + speneTekst(k) : ''}">
-      <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i>${merker.map(x => x.ikon).join('')}</i>` : ''}</span>
+      <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i${merker.length > 4 ? ' class="tett"' : ''}>${merker.map(x => x.ikon).join('')}</i>` : ''}</span>
       <span class="mnrkol">${nrMerke(k, nr || '–')}${speneTegning(k)}</span></button>`;
   };
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
