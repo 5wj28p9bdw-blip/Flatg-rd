@@ -8,12 +8,13 @@ const ORGANER = [1, 2, 3];
 const MELK_MERKER = [
   { felt: 'medisin', ikon: '💊', navn: 'Medisinsk behandling', valg: 'kuMedisin' },
   { felt: 'celle',   ikon: '🔬', navn: 'Høyt celletall',       valg: 'kuCelle' },
+  { felt: 'råmelk',  ikon: '🥛', navn: 'Råmelk',               valg: 'kuRåmelk' },
   { felt: 'kalv',    ikon: '🍼', navn: 'Til kalvedrikke',      valg: 'kuKalv' },
 ];
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, kalv }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalv }], rekke: [id, …] } – av = melkes ikke nå
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {};
   const kuer = Array.from({ length: MELK_PLASSER }, (_, i) => {
@@ -80,7 +81,7 @@ function visMelking() {
     const nr = nrFor(k), merker = merkerFor(k);
     return `<button class="bås ${k.plass > 8 ? 'v' : 'h'}${k.av ? ' av' : ''}${k.medisin ? tankKlar(k) ? ' klar' : ' medisin' : ''}" data-ku="${k.id}"
       aria-label="Plass ${k.plass}: ${esc(melkFullt(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase()).join('')}${k.medisin ? ', ' + tankTekst(k) : ''}">
-      <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i>${merker.map(x => x.ikon).join(' ')}</i>` : ''}</span>
+      <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i>${merker.map(x => x.ikon).join('')}</i>` : ''}</span>
       <span class="mnr o${k.organ}">${nr || '–'}</span></button>`;
   };
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst

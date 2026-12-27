@@ -173,7 +173,7 @@
   .melk-navn { flex:1; display:flex; flex-direction:column; background:none; color:#222; text-align:left; padding:6px 8px; min-height:48px; justify-content:center; }
   .dra { flex:0 0 48px; align-self:stretch; display:grid; place-items:center; font-size:1.7rem; color:#555; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .bås b { flex:0 0 auto; }
-  .bås i { font-style:normal; font-size:.8rem; white-space:nowrap; }
+  .bås i { font-style:normal; letter-spacing:1px; font-size:.8rem; white-space:nowrap; }
   .bås.medisin .ku { background:#fde3e0; box-shadow:inset 0 0 0 2px var(--rød); }
   .bås.klar .ku { box-shadow:inset 0 0 0 2px var(--grønn); }
   #melking .klar.merke { background:var(--lys); color:var(--grønn); }
@@ -181,7 +181,7 @@
   #kuTankFelt { background:#fde3e0; border-radius:8px; padding:2px 12px 10px; margin-top:6px; } #kuTankFelt label { color:#8a1f1f; } #kuTankFelt .hint { margin:6px 0 0; color:#6b3a3a; }
   #kuTank { min-height:42px; background:#fff; }
   .merke { font-style:normal; font-size:.8rem; font-weight:600; align-self:flex-start; border-radius:4px; padding:2px 7px; margin-top:4px; }
-  #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .kalv { background:#e3eefa; color:#24527a; }
+  #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
   #kuDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
@@ -245,6 +245,7 @@
         <p class="hint">Går fristen ut midt på dagen, velg dagen etter.</p>
       </div>
       <label class="valg"><input type="checkbox" id="kuCelle"> 🔬 Høyt celletall</label>
+      <label class="valg"><input type="checkbox" id="kuRåmelk"> 🥛 Råmelk (nykalvet)</label>
       <label class="valg"><input type="checkbox" id="kuKalv"> 🍼 Melka går til kalvedrikke</label>
       <label for="kuOrgan">Melkeorgan</label>
       <select id="kuOrgan"><option value="1">Organ 1</option><option value="2">Organ 2</option><option value="3">Organ 3</option></select>
@@ -598,7 +599,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '51 (27.12.2026)';
+const VERSJON = '52 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
