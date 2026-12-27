@@ -220,6 +220,7 @@
   #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
   #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
+  #nyVersjon:not([hidden]) { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:60px; padding:8px 14px; border-radius:10px; background:#1f4a28; color:#fff; font-weight:600; box-shadow:0 3px 12px #0005; } #nyVersjonKnapp { background:#fff; color:#1f4a28; min-height:44px; margin:0; }
   /* Kommentarer og påminnelse */
   #kommTekst { width:100%; font:inherit; padding:10px; border:1px solid #bbb; border-radius:6px; resize:vertical; } #kommSkjema button { min-height:44px; margin-top:6px; } #kommentarer summary, #backup summary { cursor:pointer; padding:12px 0 4px; color:var(--grønn); font-weight:600; }
   .enkel-liste { list-style:none; margin:0; padding:0; } .enkel-liste li { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #eee; padding:8px 0; } .enkel-liste li > span:first-child { white-space:pre-wrap; overflow-wrap:anywhere; } .enkel-liste small { display:block; color:var(--grå); } .enkel-liste .slett { min-width:44px; min-height:44px; }
@@ -353,6 +354,7 @@
   </dialog>
 </div>
 
+<div id="nyVersjon" class="ikke-utskrift" role="status" hidden><span id="nyVersjonTekst">Ny versjon er klar</span><button id="nyVersjonKnapp">Oppdater nå</button></div>
 <dialog id="backupDialog" class="ikke-utskrift" aria-labelledby="backupTittel">
   <h2 id="backupTittel">Hente tilbake backup?</h2>
   <p id="backupHva" style="font-weight:600"></p>
@@ -807,7 +809,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '68 (27.12.2026)';
+const VERSJON = '69 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3378,16 +3380,61 @@ visFane('idag');   // appen åpner alltid på «I dag»
 
 lastInn();
 $('versjon').textContent = VERSJON;
+// ---------- Automatisk oppdatering ----------
+// Sjekker etter ny versjon når appen åpnes, når den hentes fram igjen, og hver halvtime mens den står åpen.
+// Siden lastes på nytt av seg selv, men aldri mens noen holder på med noe; da vises en knapp i stedet.
+const OPPDATERT_NØKKEL = 'forblanding_oppdatert';
+let sistSjekket = 0, sistRørt = 0, rørtFelt = false, venterOppdatering = null;
+for (const t of ['pointerdown', 'keydown', 'input']) document.addEventListener(t, e => { sistRørt = Date.now(); rørtFelt = t !== 'pointerdown'; }, true);
+function opptatt() {
+  const a = document.activeElement;
+  return !!document.querySelector('dialog[open]') || !$('blandemodus').hidden || !!$('kommTekst').value.trim()
+    || a?.matches('textarea, select, input:not([type=checkbox], [type=radio])')
+    || (typeof kartRediger !== 'undefined' && (kartRediger || melkRediger))
+    || Date.now() - sistRørt < (rørtFelt ? 60000 : 5000);   // tid til å gjøre seg ferdig, og til at siste endring er sendt
+}
+function lastNyVersjon() {
+  clearInterval(venterOppdatering);
+  try { sessionStorage.setItem(OPPDATERT_NØKKEL, JSON.stringify({ fane: aktivFane, y: scrollY })); } catch (e) {}
+  location.reload();
+}
+function nyVersjonKlar() {
+  if (venterOppdatering) return;
+  const prøv = () => { if (!opptatt()) lastNyVersjon(); else $('nyVersjon').hidden = false; };
+  venterOppdatering = setInterval(prøv, 1000);
+  prøv();
+}
+$('nyVersjonKnapp').onclick = () => {
+  $('nyVersjonKnapp').disabled = true; $('nyVersjonKnapp').textContent = 'Oppdaterer …';
+  setTimeout(lastNyVersjon, 1200);   // siste endring rekker å bli sendt til de andre enhetene
+};
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
-  const haddeEldre = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
-  // Når en ny versjon tar over, last siden på nytt én gang så den nye versjonen vises.
-  let lastetPåNytt = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!haddeEldre || lastetPåNytt) return;
-    lastetPåNytt = true; location.reload();
+  const registrert = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  registrert.catch(() => {});
+  const sjekkVersjon = () => {
+    if (document.hidden || Date.now() - sistSjekket < 30000) return;
+    sistSjekket = Date.now();
+    registrert.then(r => r.update()).catch(() => {});   // uten nett: prøves igjen neste gang
+  };
+  sjekkVersjon();
+  document.addEventListener('visibilitychange', sjekkVersjon);
+  setInterval(sjekkVersjon, 30 * 60000);
+  // En ny versjon er lastet ned og har tatt over. Var siden alt hentet i ny versjon, trengs ingen ny innlasting.
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    const nr = (await caches.keys()).map(k => +(/^forblanding-v(\d+)$/.exec(k)?.[1] || 0));
+    if (Math.max(0, ...nr) > parseInt(VERSJON)) nyVersjonKlar();
   });
 }
+// Etter en automatisk oppdatering: tilbake til samme sted
+window.addEventListener('load', () => {
+  let o = null;
+  try { o = JSON.parse(sessionStorage.getItem(OPPDATERT_NØKKEL)); sessionStorage.removeItem(OPPDATERT_NØKKEL); } catch (e) {}
+  if (!o) return;
+  visFane(o.fane); window.scrollTo({ top: o.y });
+  $('nyVersjonTekst').textContent = `✓ Appen er oppdatert til versjon ${parseInt(VERSJON)}`;
+  $('nyVersjonKnapp').hidden = true; $('nyVersjon').hidden = false;
+  setTimeout(() => { if (!venterOppdatering) { $('nyVersjon').hidden = true; } $('nyVersjonKnapp').hidden = false; $('nyVersjonTekst').textContent = 'Ny versjon er klar'; }, 5000);
+});
 async function oppdaterApp() {
   $('oppdaterKnapp').textContent = 'Oppdaterer …';
   try {

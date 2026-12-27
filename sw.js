@@ -1,7 +1,7 @@
 // Lagrer appen på telefonen så den virker uten nett.
-const CACHE = 'forblanding-v68';
+const CACHE = 'forblanding-v69';
 const FILER = ['./', './index.html', './manifest.json', './ikon-192.png', './ikon-512.png', './ikon-180.png', './sync.js', './firebase-config.js', './pdfimport.js', './forliste.js', './melking.js', './brunst.js', './utmeldt.js', './idag.js', './backup.js'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILER)).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILER.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 // Nett først (så du får nyeste versjon), lagret kopi når du er uten dekning.
