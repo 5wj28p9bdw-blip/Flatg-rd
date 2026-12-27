@@ -19,9 +19,10 @@ const MELK_MERKER = [
 ];
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
 let melkRediger = false;   // listen er låst til noen trykker «Rediger»
+let kartRediger = false;   // kartet er låst: et trykk huker av kua som melket. «Rediger» åpner kua i stedet
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv, spener, melket }], rekke: [id, …] } – av = melkes ikke nå
 // plass = 1–16 (melkeplasser), 17–20 (båsene ovenfor gangen) eller 'b1'/'b2' (bingen, flere dyr i hver)
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {}, alle = [...(l.kuer || []), ...(data.lager[FJØS_NØKKEL]?.kuer || [])];
@@ -80,6 +81,8 @@ const melkingNå = () => melkingAv(iDag(), new Date().getHours() >= 12 ? 1 : 0);
 const melkingDag = n => new Date(Math.floor(n / 2) * 864e5).toISOString().slice(0, 10);
 // Første melking etter kalving: 0 = samme morgen, 1 = samme kveld, 2 = morgenen etter (standard, gir senest dato)
 const førsteMelking = k => melkingAv(k.kalvet, k.førsteMelk ?? 2);
+// Huket av i kartet: k.melket = nummeret på melkinga, så hakene er borte av seg selv ved neste melking
+const erMelket = k => !k.av && k.melket === melkingNå();
 // Merker som holder melka unna tanken; første melking som kan på tanken, eller null når datoen mangler
 const SPERRER = MELK_MERKER.filter(x => x.dato);
 function fristFor(k, x) {
@@ -135,20 +138,30 @@ function visMelking() {
   $('melkRediger').textContent = melkRediger ? '✓ Ferdig' : '✏️ Rediger';
   $('melkRediger').classList.toggle('sek', !melkRediger);
   $('melkHint').textContent = melkRediger ? 'Dra i ≡ for å flytte en ku opp, ned eller til et annet organ. Endringer lagres med en gang.' : 'Listen er låst. Trykk «Rediger» for å endre den.';
+  const melkes = m.kuer.filter(k => !k.av), antMelket = melkes.filter(erMelket).length, alle = melkes.length > 0 && antMelket === melkes.length;
+  $('kartRediger').textContent = kartRediger ? '✓ Ferdig' : '✏️ Rediger';
+  $('kartRediger').classList.toggle('sek', !kartRediger);
+  $('kartHint').textContent = kartRediger ? 'Trykk på en ku eller plass for å endre den.' : 'Trykk på en ku når hun er melket. Trykk igjen for å ta bort haken.';
+  $('fjøsKart').classList.toggle('rediger', kartRediger);
+  $('melketTekst').textContent = `${melkingNå() % 2 ? 'Kveldsmelking' : 'Morgenmelking'}: ${alle ? '✓ alle ' + antMelket : antMelket + ' av ' + melkes.length} melket`;
+  $('melketStrek').style.width = (melkes.length ? 100 * antMelket / melkes.length : 0) + '%';
+  $('melketNullstill').disabled = !antMelket;   // alltid synlig, så kartet ikke flytter seg ved første hake
+  const nrMerke = (k, nr) => erMelket(k) ? '<span class="mnr melket">✓</span>' : nr ? `<span class="mnr o${k.organ}">${nr}</span>` : '';
+  const trykt = k => kartRediger ? '' : k.av ? '' : ` aria-pressed="${erMelket(k)}"`;
   const nrFor = k => organListe(m, k.organ).indexOf(k) + 1;
   const bås = k => {
     const nr = nrFor(k), merker = merkerFor(k);
-    return `<button class="bås ${k.plass > 8 && k.plass <= MELK_PLASSER ? 'v' : 'h'}${k.av ? ' av' : ''}${sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : ''}" data-ku="${k.id}"
+    return `<button class="bås ${k.plass > 8 && k.plass <= MELK_PLASSER ? 'v' : 'h'}${k.av ? ' av' : ''}${sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : ''}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}
       aria-label="Plass ${k.plass}: ${esc(melkFullt(k))}, ${nr ? `organ ${k.organ}, nummer ${nr}` : 'melkes ikke'}${merker.map(x => ', ' + x.navn.toLowerCase() + (x.dato ? ', ' + tankTekst(k, x) : '')).join('')}${speneTekst(k) ? ', ' + speneTekst(k) : ''}">
       <span class="ku"><b>${esc(melkNavn(k))}</b>${melkUnder(k).map(t => `<small>${t}</small>`).join('')}${merker.length ? `<i>${merker.map(x => x.ikon).join('')}</i>` : ''}</span>
-      <span class="mnrkol"><span class="mnr o${k.organ}">${nr || '–'}</span>${speneTegning(k)}</span></button>`;
+      <span class="mnrkol">${nrMerke(k, nr || '–')}${speneTegning(k)}</span></button>`;
   };
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
   const side = (fra, til) => m.kuer.filter(k => k.plass >= fra && k.plass <= til).reverse().map(bås).join('');
   const tilstand = k => sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : '';
-  const binge = b => `<div class="binge"><span class="binge-topp"><b>${plassNavn(b)}</b></span>${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}" data-ku="${k.id}">
-      ${nrFor(k) ? `<span class="mnr o${k.organ}">${nrFor(k)}</span>` : ''}<span>${esc(harNavn(k) ? melkFullt(k) : 'Uten navn')}${merkerFor(k).length ? ' ' + merkerFor(k).map(x => x.ikon).join('') : ''}</span></button>`).join('')}
-    <button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ Dyr</button></div>`;
+  const binge = b => `<div class="binge"><span class="binge-topp"><b>${plassNavn(b)}</b></span>${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
+      ${nrMerke(k, nrFor(k))}<span>${esc(harNavn(k) ? melkFullt(k) : 'Uten navn')}${merkerFor(k).length ? ' ' + merkerFor(k).map(x => x.ikon).join('') : ''}</span></button>`).join('')}
+    ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ Dyr</button>` : ''}</div>`;
   $('fjøsKart').innerHTML = `<div class="binger">${binge('b2')}${binge('b1')}</div>
     <div class="fôrbrett"><span>Fôrbrett</span></div>
     <div class="båsrad ekstra">${side(17, 20)}</div>
@@ -162,7 +175,7 @@ function visMelking() {
     }
     const k = m.kuer.find(x => x.id === r);
     return `<li data-rad="${r}">
-    <span class="mnr o${k.organ}">${nrFor(k)}</span>
+    ${nrMerke(k, nrFor(k))}
     <${tagg} class="melk-navn"${melkRediger ? ` data-ku="${k.id}"` : ''}><b>${esc(melkNavn(k))}</b><small>${[...melkUnder(k), esc(k.merknad)].filter(Boolean).join(' · ')}</small>${
       merkerFor(k).map(x => x.dato
         ? `<em class="merke ${tankKlar(k) ? 'klar' : x.felt}">${tankKlar(k) ? '✓' : x.ikon} ${x.kort}: ${tankTekst(k, x)}</em>`
@@ -256,11 +269,27 @@ $('kuPlass').onchange = e => {
 $('kuDialog').onclick = e => { if (e.target === $('kuDialog')) $('kuDialog').close(); };   // trykk utenfor lukker
 
 // Låses igjen når du går ut av fanen eller appen, så listen ikke endres ved et uhell
-function låsMelkeliste() { if (melkRediger && !melkDrar) { melkRediger = false; visMelking(); } }
+function låsMelkeliste() { if ((melkRediger || kartRediger) && !melkDrar) { melkRediger = false; kartRediger = false; visMelking(); } }
 $('melkRediger').onclick = () => { melkRediger = !melkRediger; visMelking(); };
+
+// ---------- Huk av i kartet ----------
+$('kartRediger').onclick = () => { kartRediger = !kartRediger; visMelking(); };
+function hukAvMelket(id) {
+  const k = melkData().kuer.find(x => x.id === id);
+  if (!k) return;
+  if (k.av) return kortMelding('kartMelding', erTom(k) ? 'Plassen er tom. Trykk «Rediger» for å sette inn et dyr.' : `${melkFullt(k)} melkes ikke nå. Trykk «Rediger» for å endre det.`, 5000);
+  endreMelk(m => { const x = m.kuer.find(y => y.id === id); x.melket = erMelket(x) ? 0 : melkingNå(); });
+  $('fjøsKart').querySelector(`[data-ku="${id}"]`)?.focus({ preventScroll: true });
+}
+$('melketNullstill').onclick = () => {
+  const før = JSON.stringify(data);
+  endreMelk(m => m.kuer.forEach(k => { if (k.melket) k.melket = 0; }));
+  visAngre('Hakene er tatt bort', JSON.parse(før), aktiv);
+};
 
 $('melking').addEventListener('click', e => {
   const ku = e.target.closest('[data-ku]');
+  if (ku && !kartRediger && ku.closest('#fjøsKart')) return hukAvMelket(+ku.dataset.ku);
   if (ku) return åpneKu(+ku.dataset.ku);
   const b = e.target.closest('[data-flytt]');
   if (!b) return;

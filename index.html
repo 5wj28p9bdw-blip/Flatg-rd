@@ -107,7 +107,12 @@
   #faner button[aria-current="page"] { color:#fff; border-bottom-color:#fff; }
   #faneListe label.valg { min-height:44px; margin:0; border-bottom:1px solid #eee; }
   .tittelrad { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
-  #melkRediger { min-height:44px; }
+  #melkRediger, #kartRediger { min-height:44px; }
+  #melketStatus { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 10px; min-height:44px; margin-bottom:8px; } #melketNullstill { min-height:44px; margin:0; }
+  .melket-spor { flex:1 0 100%; height:10px; border-radius:5px; background:#e4e4e4; overflow:hidden; } #melketStrek { height:100%; background:var(--grønn); }
+  #melking .mnr.melket { background:var(--grønn); font-size:1.15rem; }
+  .bås.melket:not(.medisin, .råmelk) .ku, .bingedyr.melket:not(.medisin, .råmelk) { background:#d6ecd9; }
+  #kartMelding { position:sticky; bottom:12px; margin:8px 0 0; } #kartMelding:not(:empty) { background:#222; color:#fff; border-radius:8px; padding:10px 12px; }
   .tittelrad h2 { margin:0; } .tittelrad select { width:auto; max-width:100%; }
   .steg h2 { display:flex; align-items:center; gap:10px; }
   .steg .nr { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--grønn); color:#fff; font-size:.95rem; }
@@ -261,10 +266,13 @@
 <!-- ================= MELKING ================= -->
 <div data-fane="melking" id="melking">
   <section>
-    <h2>Fjøset</h2>
-    <p class="hint" style="margin-top:0">Fargen viser melkeorganet, tallet viser rekkefølgen. Trykk på en ku for å endre.</p>
+    <div class="tittelrad"><h2>Fjøset</h2><button id="kartRediger" class="sek ikke-utskrift"></button></div>
+    <div id="melketStatus" class="ikke-utskrift"><b id="melketTekst" aria-live="polite"></b><button id="melketNullstill" class="sek liten">Ta bort hakene</button>
+      <div class="melket-spor"><div id="melketStrek"></div></div></div>
+    <p class="hint ikke-utskrift" id="kartHint" style="margin-top:0"></p>
     <p class="organfarger"><span class="o1">Organ 1</span><span class="o2">Organ 2</span><span class="o3">Organ 3</span></p>
     <div id="fjøsKart"></div>
+    <p class="hint" id="kartMelding" aria-live="polite" style="font-weight:600"></p>
   </section>
   <section>
     <div class="tittelrad"><h2>Melkerekkefølge</h2><button id="melkRediger" class="sek ikke-utskrift"></button></div>
@@ -749,7 +757,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '61 (27.12.2026)';
+const VERSJON = '62 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
