@@ -8,13 +8,13 @@ const ORGANER = [1, 2, 3];
 const MELK_MERKER = [
   { felt: 'medisin', ikon: '💊', navn: 'Medisinsk behandling', valg: 'kuMedisin', kort: 'Behandling', dato: 'tank' },
   { felt: 'celle',   ikon: '🔬', navn: 'Høyt celletall',       valg: 'kuCelle' },
-  { felt: 'råmelk',  ikon: '🥛', navn: 'Råmelk',               valg: 'kuRåmelk', kort: 'Råmelk', dato: 'råTank' },
+  { felt: 'råmelk',  ikon: '🥛', navn: 'Råmelk',               valg: 'kuRåmelk', kort: 'Råmelk', dato: 'kalvet' },
   { felt: 'kalv',    ikon: '🍼', navn: 'Til kalvedrikke',      valg: 'kuKalv' },
 ];
 const merkerFor = k => MELK_MERKER.filter(x => k[x.felt]);
 let melkDrar = false;   // ikke tegn på nytt mens en ku dras
 
-// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, råTank, kalv }], rekke: [id, …] } – av = melkes ikke nå
+// { kuer: [{ id, plass, navn, nr, merknad, av, organ, medisin, tank, celle, råmelk, kalvet, førsteMelk, råTank, kalv }], rekke: [id, …] } – av = melkes ikke nå
 function melkData() {
   const l = data.lager[MELK_NØKKEL] || {};
   const kuer = Array.from({ length: MELK_PLASSER }, (_, i) => {
@@ -41,23 +41,39 @@ const melkFullt = k => k.navn.trim() && kuNr(k) ? `${k.navn.trim()} ${kuNr(k)}` 
 // Det som ikke alt står i navnet: nummer og plass
 const melkUnder = k => [k.navn.trim() && kuNr(k) && 'Nr. ' + esc(kuNr(k)), melkNavn(k) !== 'Plass ' + k.plass && 'Plass ' + k.plass].filter(Boolean);
 
-// ---------- Når melka kan på tanken igjen (dato = 'ÅÅÅÅ-MM-DD', første dag) ----------
-// Merker som holder melka unna tanken til en dato; hver har sin egen dato på kua
+// ---------- Når melka kan på tanken igjen ----------
+// Regnes i melkinger med to om dagen: melkingsnummer = 2 × dagnummer + (0 morgen, 1 kveld). Fra kl. 12 regnes det som kveld.
+const RÅMELK_ANTALL = 11;   // så mange melkinger etter kalving er råmelk; den neste kan på tanken
+const melkingAv = (dato, kveld = 0) => { const [å, m, d] = dato.split('-').map(Number); return Date.UTC(å, m - 1, d) / 432e5 + kveld; };
+const melkingNå = () => melkingAv(iDag(), new Date().getHours() >= 12 ? 1 : 0);
+const melkingDag = n => new Date(Math.floor(n / 2) * 864e5).toISOString().slice(0, 10);
+// Første melking etter kalving: 0 = samme morgen, 1 = samme kveld, 2 = morgenen etter (standard, gir senest dato)
+const førsteMelking = k => melkingAv(k.kalvet, k.førsteMelk ?? 2);
+// Merker som holder melka unna tanken; første melking som kan på tanken, eller null når datoen mangler
 const SPERRER = MELK_MERKER.filter(x => x.dato);
-const fristUte = (k, x) => !!(k[x.dato] && k[x.dato] <= iDag());
+function fristFor(k, x) {
+  if (x.felt !== 'råmelk') return k[x.dato] ? melkingAv(k[x.dato]) : null;
+  return k.kalvet ? førsteMelking(k) + RÅMELK_ANTALL : k.råTank ? melkingAv(k.råTank) : null;   // råTank alene = dato lagt inn før kalvingsdatoen kom
+}
+const fristUte = (k, x) => { const f = fristFor(k, x); return f !== null && f <= melkingNå(); };
 const sperrerFor = k => SPERRER.filter(x => k[x.felt] && !fristUte(k, x));   // de som fortsatt gjelder
 const tankKlar = k => SPERRER.some(x => k[x.felt]) && !sperrerFor(k).length;
 function tankTekst(k, x) {
-  if (!k[x.dato]) return 'dato for tanken mangler';
+  let frist = fristFor(k, x);
+  if (frist === null) return x.felt === 'råmelk' ? 'kalvingsdato mangler' : 'dato for tanken mangler';
   // Aldri «kan på tanken» så lenge et annet merke fortsatt sperrer
-  const gjelder = sperrerFor(k);
-  if (fristUte(k, x) && gjelder.length) return `fristen er ute, men ikke på tanken ennå (${gjelder.map(a => a.kort.toLowerCase()).join(', ')})`;
+  const gjelder = sperrerFor(k), ute = fristUte(k, x);
+  if (ute && gjelder.length) return `fristen er ute, men ikke på tanken ennå (${gjelder.map(a => a.kort.toLowerCase()).join(', ')})`;
   // Når alle fristene er ute, er det den seneste som teller
-  const dag = gjelder.length ? k[x.dato] : SPERRER.filter(a => k[a.felt]).map(a => k[a.dato]).sort().pop();
-  const d = new Date(dag + 'T12:00'), dager = Math.round((d - new Date(iDag() + 'T12:00')) / 864e5);
+  if (ute) frist = Math.max(...SPERRER.filter(a => k[a.felt]).map(a => fristFor(k, a)));
+  const kveld = frist % 2, dager = Math.floor(frist / 2) - Math.floor(melkingNå() / 2);
+  const d = new Date(melkingDag(frist) + 'T12:00');
   const dato = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-  if (dager > 0) return `ikke på tanken før ${dato} (${dager === 1 ? 'i morgen' : 'om ' + dager + ' dager'})`;
-  return dager === 0 ? 'kan på tanken fra i dag' : `kan på tanken siden ${dato}`;
+  if (ute) return dager === 0 ? `kan på tanken fra ${kveld ? 'i kveld' : 'i dag'}` : `kan på tanken siden ${dato}`;
+  const når = dager === 0 ? 'i kveld' : dager === 1 ? 'i morgen' : `om ${dager} dager`;
+  const melking = kveld ? 'kveldsmelkinga ' : x.felt === 'råmelk' && k.kalvet ? 'morgenmelkinga ' : '';
+  const nr = x.felt === 'råmelk' && k.kalvet ? melkingNå() - førsteMelking(k) + 1 : 0;
+  return `ikke på tanken før ${melking}${dato} (${når})${nr > 0 ? ` – dagens ${melkingNå() % 2 ? 'kveldsmelking' : 'morgenmelking'} er nr. ${nr} av ${RÅMELK_ANTALL}` : ''}`;
 }
 // Varsler på «I dag»-siden
 function melkVarsler() {
@@ -133,24 +149,32 @@ function åpneKu(id) {
   $('kuTittel').textContent = 'Plass ' + k.plass;
   $('kuNavn').value = k.navn; $('kuNr').value = kuNr(k);
   SPERRER.forEach(x => { $(x.valg + 'Dato').value = k[x.dato] || ''; $(x.valg + 'Felt').hidden = !k[x.felt]; });
+  $('kuFørsteMelk').value = k.førsteMelk ?? 2; visRåmelkSvar();
   $('kuMerknad').value = k.merknad; $('kuAv').checked = k.av; $('kuOrgan').value = k.organ;
   MELK_MERKER.forEach(x => { $(x.valg).checked = !!k[x.felt]; });
   $('kuPlass').innerHTML = m.kuer.map(x => `<option value="${x.plass}"${x === k ? ' selected' : ''}>Plass ${x.plass}${
     x === k ? ' (står her)' : x.navn.trim() ? ' – bytt med ' + esc(x.navn) : ''}</option>`).join('');
   $('kuDialog').showModal();
 }
-const endreKu = fn => endreMelk(m => { const k = m.kuer.find(x => x.id === melkValgt); if (k) fn(k, m); });
+const endreKu = fn => { endreMelk(m => { const k = m.kuer.find(x => x.id === melkValgt); if (k) fn(k, m); }); visRåmelkSvar(); };
+// Dagen lagres også som dato for telefoner med eldre versjon (de kjenner ikke morgen/kveld, så kveld blir dagen etter)
+function settRåTank(k) { k.råTank = k.kalvet ? melkingDag(førsteMelking(k) + RÅMELK_ANTALL + 1) : ''; }
+function visRåmelkSvar() {
+  const k = melkData().kuer.find(x => x.id === melkValgt);
+  $('kuRåmelkSvar').textContent = k?.råmelk ? tankTekst(k, MELK_MERKER.find(x => x.felt === 'råmelk')).replace(/^./, c => c.toUpperCase()) : '';
+}
 $('kuNavn').oninput = e => endreKu(k => { k.navn = e.target.value; });
 $('kuNr').oninput = e => endreKu(k => { k.nr = e.target.value; });
 // Halvskrevne datoer (år 0002 o.l.) regnes som tomme, så kua aldri ser klar ut ved en feil
-SPERRER.forEach(x => { $(x.valg + 'Dato').oninput = e => endreKu(k => { k[x.dato] = e.target.value >= '2020' && e.target.value.length === 10 ? e.target.value : ''; }); });
+SPERRER.forEach(x => { $(x.valg + 'Dato').oninput = e => endreKu(k => { k[x.dato] = e.target.value >= '2020' && e.target.value.length === 10 ? e.target.value : ''; if (x.felt === 'råmelk') settRåTank(k); }); });
+$('kuFørsteMelk').onchange = e => endreKu(k => { k.førsteMelk = +e.target.value; settRåTank(k); });
 $('kuMerknad').oninput = e => endreKu(k => { k.merknad = e.target.value; });
 $('kuAv').onchange = e => endreKu(k => { k.av = e.target.checked; });
 MELK_MERKER.forEach(x => { $(x.valg).onchange = e => endreKu(k => { k[x.felt] = e.target.checked; }); });
 // Datoen hører til merket: tas merket bort, slettes den, så den ikke henger igjen til neste gang
 SPERRER.forEach(x => { $(x.valg).onchange = e => {
   const på = e.target.checked;
-  endreKu(k => { k[x.felt] = på; if (!på) k[x.dato] = ''; });
+  endreKu(k => { k[x.felt] = på; if (!på) { k[x.dato] = ''; if (x.felt === 'råmelk') { k.råTank = ''; k.førsteMelk = 2; $('kuFørsteMelk').value = 2; } } });
   $(x.valg + 'Felt').hidden = !på;
   if (!på) $(x.valg + 'Dato').value = '';
 }; });
