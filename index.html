@@ -175,13 +175,15 @@
   .bås b { flex:0 0 auto; }
   .bås i { font-style:normal; letter-spacing:1px; font-size:.8rem; white-space:nowrap; }
   .bås.medisin .ku { background:#fde3e0; box-shadow:inset 0 0 0 2px var(--rød); }
+  .bås.råmelk .ku { background:#efe4f7; box-shadow:inset 0 0 0 2px #7a45a0; }
   .bås.klar .ku { box-shadow:inset 0 0 0 2px var(--grønn); }
   #melking .klar.merke { background:var(--lys); color:var(--grønn); }
   .navnrad { display:grid; grid-template-columns:3fr 2fr; gap:10px; }
-  #kuTankFelt { background:#fde3e0; border-radius:8px; padding:2px 12px 10px; margin-top:6px; } #kuTankFelt label { color:#8a1f1f; } #kuTankFelt .hint { margin:6px 0 0; color:#6b3a3a; }
-  #kuTank { min-height:42px; background:#fff; }
+  .tankfelt { background:#fde3e0; border-radius:8px; padding:2px 12px 10px; margin-top:6px; } .tankfelt label { color:#8a1f1f; } .tankfelt .hint { margin:6px 0 0; color:#6b3a3a; }
+  .tankfelt input { min-height:42px; background:#fff; }
+  .tankfelt.rå { background:#efe4f7; } .tankfelt.rå label { color:#5a2d78; } .tankfelt.rå .hint { color:#543a66; }
   .merke { font-style:normal; font-size:.8rem; font-weight:600; align-self:flex-start; border-radius:4px; padding:2px 7px; margin-top:4px; }
-  #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
+  #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
   #kuDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
@@ -239,13 +241,18 @@
       <label for="kuMerknad">Merknad</label>
       <input id="kuMerknad" maxlength="80" autocomplete="off" placeholder="f.eks. treg å melke">
       <label class="valg"><input type="checkbox" id="kuMedisin"> 💊 Medisinsk behandling</label>
-      <div id="kuTankFelt" hidden>
-        <label for="kuTank">Første dag melka kan på tanken igjen</label>
-        <input type="date" id="kuTank">
+      <div class="tankfelt" id="kuMedisinFelt" hidden>
+        <label for="kuMedisinDato">Første dag melka kan på tanken igjen</label>
+        <input type="date" id="kuMedisinDato">
         <p class="hint">Går fristen ut midt på dagen, velg dagen etter.</p>
       </div>
       <label class="valg"><input type="checkbox" id="kuCelle"> 🔬 Høyt celletall</label>
       <label class="valg"><input type="checkbox" id="kuRåmelk"> 🥛 Råmelk (nykalvet)</label>
+      <div class="tankfelt rå" id="kuRåmelkFelt" hidden>
+        <label for="kuRåmelkDato">Første dag melka kan på tanken igjen</label>
+        <input type="date" id="kuRåmelkDato">
+        <p class="hint">Går fristen ut midt på dagen, velg dagen etter.</p>
+      </div>
       <label class="valg"><input type="checkbox" id="kuKalv"> 🍼 Melka går til kalvedrikke</label>
       <label for="kuOrgan">Melkeorgan</label>
       <select id="kuOrgan"><option value="1">Organ 1</option><option value="2">Organ 2</option><option value="3">Organ 3</option></select>
@@ -599,7 +606,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '52 (27.12.2026)';
+const VERSJON = '53 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
