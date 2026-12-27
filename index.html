@@ -149,6 +149,9 @@
   /* Melking */
   #melking { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
   .mnr { flex:0 0 auto; display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--grønn); color:#fff; font-weight:700; font-variant-numeric:tabular-nums; }
+  #melking .o1 { background:#1f5fa8; } #melking .o2 { background:#b84a00; } #melking .o3 { background:#222; }
+  .organfarger { display:flex; gap:6px; margin:0 0 10px; }
+  .organfarger span { color:#fff; border-radius:14px; padding:4px 12px; font-size:.85rem; font-weight:600; }
   #fjøsKart { display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr); background:#e6e3da; border-radius:8px; padding:8px; }
   .båsrad { display:grid; grid-template-rows:repeat(8,56px); }
   .fôrbrett { background:#d9c27a; display:grid; place-items:center; }
@@ -160,9 +163,11 @@
   .bås.v .ku { border-radius:10px 22px 22px 10px; } .bås.h .ku { border-radius:22px 10px 10px 22px; padding-left:14px; }
   .bås b, .melk-navn b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .bås small, .melk-navn small { color:var(--grå); font-size:.78rem; font-weight:400; }
-  .bås.av .ku { background:#f3f1eb; color:#666; } .bås.av .mnr { background:#77746b; }
+  .bås.av .ku { background:#f3f1eb; color:#666; } #melking .bås.av .mnr { background:#77746b; }
   #melkListe { list-style:none; margin:0; padding:0; position:relative; }
   #melkListe li { display:flex; align-items:center; gap:4px; min-height:52px; border-bottom:1px solid #eee; background:#fff; }
+  #melkListe li.organ { min-height:44px; padding:0 12px; color:#fff; justify-content:space-between; border:0; }
+  .organ span { font-size:.85rem; }
   #melkListe .drar { position:relative; z-index:2; box-shadow:0 3px 12px #0004; background:var(--lys); }
   #melkListe li button.ikon { flex:0 0 40px; min-height:44px; font-size:.9rem; }
   .melk-navn { flex:1; display:flex; flex-direction:column; background:none; color:#222; text-align:left; padding:6px 8px; min-height:48px; justify-content:center; }
@@ -201,12 +206,13 @@
 <div data-fane="melking" id="melking">
   <section>
     <h2>Fjøset</h2>
-    <p class="hint" style="margin-top:0">Tallet i sirkelen er melkerekkefølgen. Trykk på en ku for å gi den navn.</p>
+    <p class="hint" style="margin-top:0">Fargen viser melkeorganet, tallet viser rekkefølgen. Trykk på en ku for å endre.</p>
+    <p class="organfarger"><span class="o1">Organ 1</span><span class="o2">Organ 2</span><span class="o3">Organ 3</span></p>
     <div id="fjøsKart"></div>
   </section>
   <section>
     <h2>Melkerekkefølge</h2>
-    <p class="hint ikke-utskrift" style="margin-top:0">Dra i ≡ for å flytte en ku opp eller ned.</p>
+    <p class="hint ikke-utskrift" style="margin-top:0">Dra i ≡ for å flytte en ku opp, ned eller til et annet organ.</p>
     <ol id="melkListe"></ol>
     <p class="hint" id="melkAv"></p>
   </section>
@@ -217,6 +223,8 @@
       <input id="kuNavn" maxlength="30" autocomplete="off">
       <label for="kuMerknad">Merknad</label>
       <input id="kuMerknad" maxlength="80" autocomplete="off" placeholder="f.eks. treg å melke">
+      <label for="kuOrgan">Melkeorgan</label>
+      <select id="kuOrgan"><option value="1">Organ 1</option><option value="2">Organ 2</option><option value="3">Organ 3</option></select>
       <label for="kuPlass">Flytt til plass</label>
       <select id="kuPlass"></select>
       <label class="valg"><input type="checkbox" id="kuAv"> Melkes ikke nå (sinku eller tom plass)</label>
