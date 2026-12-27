@@ -109,7 +109,7 @@ function tankTekst(k, x) {
 // Varsler på «I dag»-siden
 function melkVarsler() {
   return melkData().kuer.filter(k => !k.av).flatMap(k => SPERRER.filter(x => k[x.felt]).map(x => ({
-    t: `${fristUte(k, x) ? '✓' : x.ikon} ${melkFullt(k)} (${plassNavn(k.plass).toLowerCase()}), ${x.kort.toLowerCase()}: ${tankTekst(k, x).replace(/\.$/, '')}.${fristUte(k, x) ? ` Ta bort merket for ${x.kort.toLowerCase()}.` : ''}`,
+    t: `${fristUte(k, x) ? '✓' : x.ikon} ${melkFullt(k)}, ${x.kort.toLowerCase()}: ${tankTekst(k, x).replace(/\.$/, '')}.${fristUte(k, x) ? ` Ta bort merket for ${x.kort.toLowerCase()}.` : ''}`,
     knapp: 'Melking', ri: aktiv, fane: 'melking', rød: !fristUte(k, x) })));
 }
 // Kuene ett organ melker, i rekkefølge
