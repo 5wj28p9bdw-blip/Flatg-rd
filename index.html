@@ -105,6 +105,7 @@
   #faner button { flex:1 0 auto; background:none; color:#d8ead9; border-radius:0; padding:10px 7px; font-size:.86rem; font-weight:600;
     border-bottom:3px solid transparent; min-height:44px; white-space:nowrap; }
   #faner button[aria-current="page"] { color:#fff; border-bottom-color:#fff; }
+  #faneListe label.valg { min-height:44px; margin:0; border-bottom:1px solid #eee; }
   .tittelrad { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
   .tittelrad h2 { margin:0; } .tittelrad select { width:auto; max-width:100%; }
   .steg h2 { display:flex; align-items:center; gap:10px; }
@@ -650,6 +651,13 @@
   <div class="knapper"><button class="sek" id="flereLogg" onclick="loggAntall += 20; visLogg()" hidden>Vis flere</button></div>
 </section>
 
+<section class="ikke-utskrift" data-fane="mer" id="faneValg">
+  <h2>Faner som vises</h2>
+  <p class="hint" style="margin-top:0">Gjelder bare denne telefonen. Ingenting slettes når en fane skjules.</p>
+  <div id="faneListe"></div>
+  <p class="hint" id="faneIdagHint" hidden>Varsler om tank, brunst og kalving vises på «I dag».</p>
+</section>
+
 <section class="ikke-utskrift" id="synk" data-fane="mer">
   <h2>Synkronisering mellom enheter</h2>
   <p id="synkStatus" class="hint">Laster …</p>
@@ -696,7 +704,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '56 (27.12.2026)';
+const VERSJON = '57 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3234,6 +3242,21 @@ document.addEventListener('change', e => {
 }, true);
 
 const FANER = ['idag', 'melking', 'brunst', 'blanding', 'plan', 'lager', 'logg', 'mer'];
+// Skjulte faner velges per enhet. «Mer» vises alltid, for der slås fanene på igjen.
+let skjulteFaner = (f => Array.isArray(f) ? f.filter(x => FANER.includes(x) && x !== 'mer') : [])(lesLokalt('forblanding_skjulte_faner'));
+let aktivFane = '';
+function visFaneknapper() {
+  // En skjult fane vises likevel mens den er åpen, f.eks. når du kommer dit fra et varsel
+  document.querySelectorAll('#faner button').forEach(b => { b.hidden = skjulteFaner.includes(b.dataset.fane) && b.dataset.fane !== aktivFane; });
+  $('faneIdagHint').hidden = !skjulteFaner.includes('idag');
+}
+$('faneListe').innerHTML = FANER.filter(f => f !== 'mer').map(f =>
+  `<label class="valg"><input type="checkbox" id="vis_${f}" value="${f}"${skjulteFaner.includes(f) ? '' : ' checked'}> ${document.querySelector(`#faner [data-fane=${f}]`).textContent}</label>`).join('');
+$('faneListe').onchange = () => {
+  skjulteFaner = [...document.querySelectorAll('#faneListe input:not(:checked)')].map(i => i.value);
+  skrivLokalt('forblanding_skjulte_faner', skjulteFaner);
+  visFaneknapper();
+};
 function visFane(f) {
   if (!FANER.includes(f)) f = 'idag';
   if (f === 'idag') visIdag();
@@ -3242,11 +3265,12 @@ function visFane(f) {
   $('reseptChips').hidden = !['blanding', 'plan', 'lager'].includes(f);
   document.querySelectorAll('main [data-fane]').forEach(el => { el.hidden = el.dataset.fane !== f; });
   document.querySelectorAll('#faner button').forEach(b => b.setAttribute('aria-current', b.dataset.fane === f ? 'page' : 'false'));
+  aktivFane = f; visFaneknapper();
   skrivLokalt('forblanding_fane', f);
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('#faner button').forEach(b => b.onclick = () => visFane(b.dataset.fane));
-visFane('idag');   // appen åpner alltid på «I dag»
+visFane(FANER.find(f => !skjulteFaner.includes(f)));   // appen åpner på «I dag», eller den første fanen som vises
 
 lastInn();
 $('versjon').textContent = VERSJON;
