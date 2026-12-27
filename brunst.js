@@ -66,8 +66,8 @@ function brunstVarsler() {
 function visBrunst() {
   const kuer = melkData().kuer, dyr = brunstDyr(), valg = $('brDyr').value;
   const andre = dyr.filter(r => !kuFor(r, kuer));
-  $('brDyr').innerHTML = `<option value="">Velg dyr …</option><optgroup label="I fjøset">${kuer.map(k =>
-    `<option value="k${k.id}">${esc(melkFullt(k))}${melkNavn(k) === 'Plass ' + k.plass ? '' : ` (plass ${k.plass})`}</option>`).join('')}</optgroup>
+  $('brDyr').innerHTML = `<option value="">Velg dyr …</option><optgroup label="I fjøset">${kuer.filter(k => harNavn(k) || k.plass <= MELK_PLASSER).map(k =>
+    `<option value="k${k.id}">${esc(melkFullt(k))}${harNavn(k) ? ` (${plassNavn(k.plass).toLowerCase()})` : ''}</option>`).join('')}</optgroup>
     <optgroup label="Andre dyr">${andre.map(r => `<option value="d${esc(r.id)}">${esc(dyrNavn(r))}</option>`).join('')}<option value="ny">＋ Nytt dyr (f.eks. kvige)</option></optgroup>`;
   $('brDyr').value = valg; if ($('brDyr').selectedIndex < 0) $('brDyr').value = '';
   const liste = dyr.map(r => ({ r, s: brunstStatus(r) }));
@@ -165,7 +165,7 @@ function åpneDyr(id) {
   $('dyrKalving').value = r.kalving; $('dyrDrektig').checked = r.drektig;
   $('dyrAndre').hidden = iFjøs;
   $('dyrNavn').value = r.navn; $('dyrNr').value = r.nr;
-  $('dyrPlass').innerHTML = '<option value="">Står ikke på en melkeplass</option>' + kuer.map(k => `<option value="${k.id}">Plass ${k.plass}${melkNavn(k) === 'Plass ' + k.plass ? '' : ' – ' + esc(melkFullt(k))}</option>`).join('');
+  $('dyrPlass').innerHTML = '<option value="">Står ikke i fjøskartet</option>' + kuer.filter(k => harNavn(k) || k.plass <= MELK_PLASSER).map(k => `<option value="${k.id}">${plassNavn(k.plass)}${harNavn(k) ? ' – ' + esc(melkFullt(k)) : ''}</option>`).join('');
   $('dyrHistorikk').innerHTML = [...r.hendelser].sort((a, b) => b.dato.localeCompare(a.dato) || b.tid - a.tid).map(x => `<li>
     <span>${HENDELSER[x.type][0]} <b>${hendelseTekst(x)}</b><small>${[x.okse && 'Okse: ' + esc(x.okse), esc(x.merknad)].filter(Boolean).join(' · ')}</small></span>
     <button type="button" class="ikon slett" data-hendelse="${esc(x.id)}" aria-label="Slett ${esc(hendelseTekst(x))}">✕</button></li>`).join('') || '<li class="hint">Ingen registreringer ennå.</li>';
