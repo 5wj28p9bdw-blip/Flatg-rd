@@ -83,7 +83,24 @@ function visBrunst() {
     || '<p class="hint">Ingen ennå. Registrer en inseminering eller legg inn datoen selv.</p>';
   const rest = liste.filter(x => !x.s.brunst && !x.s.kalving);
   $('brRest').innerHTML = rest.length ? '<h3>Uten ventet dato</h3>' + rest.map(x => rad(x, '', x.s.siste ? hendelseTekst(x.s.siste) : 'Ingen registreringer')).join('') : '';
+  visKalender();
 }
+
+// ---------- Kalender: 7 dager ved siden av de samme ukedagene 3 uker før ----------
+let kalUke = 0;   // 0 = 3 dager før til 3 dager etter i dag
+function visKalender() {
+  const start = dagPluss(iDag(), kalUke * 7 - 3), dyr = brunstDyr();
+  const kort = d => new Date(d + 'T12:00').toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' });
+  const celle = d => `<td><small>${d === iDag() ? 'I dag, ' : ''}${visDato(d)}</small>${dyr.map(r => ({ r, h: r.hendelser.filter(x => x.dato === d && x.type !== 'kalv') })).filter(x => x.h.length).map(({ r, h }) =>
+    `<button type="button" class="kal-ku" data-dyr="${esc(r.id)}">${[...new Set(h.map(x => HENDELSER[x.type][0]))].join('')} ${esc(dyrNavn(r))}${r.drektig ? '<small>drektig</small>' : ''}</button>`).join('')}</td>`;
+  $('kalPeriode').textContent = `${kort(start)} – ${kort(dagPluss(start, 6))}`;
+  $('kalIdag').hidden = !kalUke;
+  $('brKalender').tBodies[0].innerHTML = Array.from({ length: 7 }, (_, i) => dagPluss(start, i)).map(d =>
+    `<tr${d === iDag() ? ' class="idag"' : ''}>${celle(dagPluss(d, -BRUNST_DAGER))}${celle(d)}</tr>`).join('');
+}
+$('kalForrige').onclick = () => { kalUke--; visKalender(); };
+$('kalNeste').onclick = () => { kalUke++; visKalender(); };
+$('kalIdag').onclick = () => { kalUke = 0; visKalender(); };
 
 // ---------- Registrering ----------
 const brType = () => document.querySelector('input[name=brType]:checked').value;

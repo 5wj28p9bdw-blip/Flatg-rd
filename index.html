@@ -210,6 +210,10 @@
   #kuDialog::backdrop, #dyrDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   /* Brunst */
+  .kal-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; } .kal-nav b { text-align:center; } .kal-nav button { min-width:48px; min-height:44px; } #kalIdag { width:100%; min-height:44px; margin-top:8px; }
+  #brKalender { table-layout:fixed; margin-top:8px; } #brKalender td { vertical-align:top; } #brKalender td + td, #brKalender th + th { border-left:1px solid #ddd; padding-left:10px; }
+  #brKalender small { display:block; color:var(--grå); font-size:.82rem; } #brKalender tr.idag td { background:var(--lys); } #brKalender tr.idag td + td small { color:var(--grønn); font-weight:700; }
+  .kal-ku { display:block; width:100%; min-height:44px; margin-top:4px; padding:6px 8px; background:#fff; color:#222; border:1px solid #ccc; text-align:left; overflow-wrap:anywhere; }
   #brunst { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
   #brSkjema label:not(.valg), #dyrDialog label:not(.valg) { margin-top:12px; }
   .br-typer { border:0; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; } .br-typer legend { font-size:.85rem; color:var(--grå); margin-bottom:6px; }
@@ -341,6 +345,11 @@
     </form>
   </section>
   <div>
+    <section><h2>📅 Brunstkalender</h2>
+      <div class="kal-nav"><button type="button" class="sek" id="kalForrige" aria-label="Forrige uke">←</button><b id="kalPeriode" aria-live="polite"></b><button type="button" class="sek" id="kalNeste" aria-label="Neste uke">→</button></div>
+      <button type="button" class="sek" id="kalIdag">Til i dag</button>
+      <table id="brKalender"><thead><tr><th>3 uker før</th><th>Denne dagen</th></tr></thead><tbody></tbody></table>
+      <p class="hint">Kyr til venstre hadde brunst 21 dager før og kan ventes i brunst igjen dagen til høyre. 🔥 brunst, 💉 inseminert. Trykk på ei ku for å åpne henne.</p></section>
     <section><h2>🔥 Ventet brunst</h2><div id="brBrunst"></div><p class="hint">21 dager etter forrige, pluss/minus 3 dager.</p></section>
     <section><h2>🐮 Forventet kalving</h2><div id="brKalving"></div><div id="brRest"></div></section>
   </div>
@@ -714,7 +723,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '59 (27.12.2026)';
+const VERSJON = '60 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
