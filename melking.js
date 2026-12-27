@@ -187,6 +187,7 @@ function åpneKu(id) {
   melkValgt = id;
   $('kuTittel').textContent = plassNavn(k.plass);
   $('kuFjern').hidden = !BINGER.includes(k.plass);
+  $('kuUt').hidden = erTom(k) && k.av;
   $('kuNavn').value = k.navn; $('kuNr').value = kuNr(k);
   SPERRER.forEach(x => { $(x.valg + 'Dato').value = k[x.dato] || ''; $(x.valg + 'Felt').hidden = !k[x.felt]; });
   SPENER.forEach(([s]) => { $('kuSpene_' + s).value = k.spener?.[s] || ''; });

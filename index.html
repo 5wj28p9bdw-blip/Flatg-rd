@@ -206,22 +206,24 @@
   #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
-  #kuDialog, #dyrDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
-  #kuDialog::backdrop, #dyrDialog::backdrop { background:#0007; }
+  #kuDialog, #dyrDialog, #utDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   /* Brunst */
   #brunst { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
-  #brSkjema label:not(.valg), #dyrDialog label:not(.valg) { margin-top:12px; }
+  #utDialog > form > label, #brSkjema label:not(.valg), #dyrDialog label:not(.valg) { margin-top:12px; }
   .br-typer { border:0; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; } .br-typer legend { font-size:.85rem; color:var(--grå); margin-bottom:6px; }
-  #brSkjema .br-typer label { margin:0; color:#222; position:relative; } .br-typer input { position:absolute; opacity:0; }
+  #utDialog .br-typer label, #brSkjema .br-typer label { margin:0; color:#222; position:relative; } .br-typer input { position:absolute; opacity:0; }
   .br-typer span { display:grid; place-items:center; text-align:center; min-height:48px; border:1.5px solid #bbb; border-radius:8px; padding:4px 6px; font-size:.92rem; font-weight:600; cursor:pointer; }
   .br-typer input:checked + span { background:var(--grønn); border-color:var(--grønn); color:#fff; } .br-typer input:focus-visible + span { outline:3px solid #8fd19e; outline-offset:2px; }
-  #brSkjema input[type=date], #dyrDialog input[type=date] { min-height:42px; background:#fff; }
+  #utDialog input[type=date], #brSkjema input[type=date], #dyrDialog input[type=date] { min-height:42px; background:#fff; }
   .br-lagre { width:100%; min-height:48px; } #brFeil { margin:10px 0; min-height:0; }
   .br-rad { display:flex; justify-content:space-between; gap:12px; width:100%; min-height:54px; align-items:center; background:none; color:#222; text-align:left; border-radius:0; border-bottom:1px solid #eee; padding:8px 0; }
   .br-rad span { display:flex; flex-direction:column; } .br-rad small, #dyrHistorikk small { color:var(--grå); font-size:.82rem; } .br-dato { flex:0 0 auto; text-align:right; } .br-rad.over .br-dato b { color:var(--rød); }
   #brRest h3, #dyrDialog h3 { font-size:.95rem; margin:18px 0 4px; color:var(--grønn); }
   #dyrStatus { margin:0; line-height:1.5; } #dyrBeregnet { margin:6px 0 0; } #dyrDialog .knapper { margin-top:18px; } #dyrDialog .knapper button { min-height:48px; flex:1; }
+  .ut-knapp { width:100%; min-height:48px; margin-top:8px; } #utDialog .knapper button { flex:1; min-height:48px; } #utSeksjon summary { cursor:pointer; min-height:32px; color:var(--grønn); }
+  #utListe { list-style:none; margin:0; padding:0; } #utListe li { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #eee; padding:8px 0; } #utListe small { display:block; color:var(--grå); } #utListe button { min-height:44px; }
   #dyrHistorikk { list-style:none; margin:0; padding:0; } #dyrHistorikk li { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #eee; padding:6px 0; } #dyrHistorikk small { display:block; } #dyrHistorikk .slett { min-width:44px; min-height:44px; }
   @media print { #melkListe .ikon, .dra { display:none !important; } }
 </style>
@@ -266,6 +268,9 @@
     <ol id="melkListe"></ol>
     <p class="hint" id="melkAv"></p>
   </section>
+  <section id="utSeksjon" class="ikke-utskrift" hidden>
+    <details><summary><b>Slaktet og solgt (<span id="utAntall"></span>)</b></summary><ul id="utListe"></ul></details>
+  </section>
   <dialog id="kuDialog" aria-labelledby="kuTittel">
     <form method="dialog">
       <h2 id="kuTittel"></h2>
@@ -307,9 +312,28 @@
       <select id="kuPlass"></select>
       <label class="valg"><input type="checkbox" id="kuAv"> Melkes ikke nå (sinku eller tom plass)</label>
       <div class="knapper"><button>Ferdig</button><button type="button" class="sek" id="kuFjern" hidden>Fjern dyret</button></div>
+      <button type="button" class="sek ut-knapp" id="kuUt">Slaktet eller solgt …</button>
     </form>
   </dialog>
 </div>
+
+<dialog id="utDialog" class="ikke-utskrift" aria-labelledby="utTittel">
+  <form id="utSkjema" novalidate>
+    <h2 id="utTittel">Slaktet eller solgt: <span id="utNavn"></span></h2>
+    <fieldset class="br-typer"><legend>Hva har skjedd?</legend>
+      <label><input type="radio" name="utType" value="slaktet"><span>🥩 Slaktet</span></label>
+      <label><input type="radio" name="utType" value="solgt"><span>🤝 Solgt</span></label>
+    </fieldset>
+    <p class="varsel" id="utVarsel" hidden>💊 Dyret er merket med medisinsk behandling. Sjekk tilbakeholdelsestiden for slakt – den kan være lengre enn for melk.</p>
+    <label for="utDato">Dato</label>
+    <input type="date" id="utDato">
+    <label for="utMerknad">Merknad</label>
+    <input id="utMerknad" maxlength="100" autocomplete="off" placeholder="f.eks. kjøper eller slakteri">
+    <p class="hint">Dyret tas ut av fjøset, melkingen og brunstlista, men blir liggende under «Slaktet og solgt».</p>
+    <p class="varsel" id="utFeil" role="alert"></p>
+    <div class="knapper"><button>Registrer</button><button type="button" class="sek" id="utAvbryt">Avbryt</button></div>
+  </form>
+</dialog>
 
 <!-- ================= BRUNST ================= -->
 <div data-fane="brunst" id="brunst">
@@ -362,6 +386,7 @@
       <h3>Historikk</h3>
       <ul id="dyrHistorikk"></ul>
       <div class="knapper"><button>Ferdig</button><button type="button" class="sek" id="dyrSlett">Fjern dyret</button></div>
+      <button type="button" class="sek ut-knapp" id="dyrUt">Slaktet eller solgt …</button>
     </form>
   </dialog>
 </div>
@@ -714,7 +739,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '58 (27.12.2026)';
+const VERSJON = '59 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -841,7 +866,7 @@ function visReseptvalg() {
 }
 
 function lastInn() {
-  window.visMelking?.(); window.visBrunst?.();
+  window.visMelking?.(); window.visBrunst?.(); window.visUtmeldt?.();
   const r = data.resepter[aktiv];
   $('reseptnavn').value = r.navn ?? '';
   $('antallDyr').value = r.antallDyr ?? '';
@@ -3308,6 +3333,7 @@ async function oppdaterApp() {
 <script src="forliste.js"></script>
 <script src="melking.js"></script>
 <script src="brunst.js"></script>
+<script src="utmeldt.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>
