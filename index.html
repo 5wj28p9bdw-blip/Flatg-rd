@@ -653,9 +653,8 @@
 
 <section class="ikke-utskrift" data-fane="mer" id="faneValg">
   <h2>Faner som vises</h2>
-  <p class="hint" style="margin-top:0">Gjelder bare denne telefonen. Ingenting slettes når en fane skjules.</p>
+  <p class="hint" style="margin-top:0">Gjelder bare denne telefonen. Ingenting slettes. «I dag» og «Mer» vises alltid.</p>
   <div id="faneListe"></div>
-  <p class="hint" id="faneIdagHint" hidden>Varsler om tank, brunst og kalving vises på «I dag».</p>
 </section>
 
 <section class="ikke-utskrift" id="synk" data-fane="mer">
@@ -3242,15 +3241,15 @@ document.addEventListener('change', e => {
 }, true);
 
 const FANER = ['idag', 'melking', 'brunst', 'blanding', 'plan', 'lager', 'logg', 'mer'];
-// Skjulte faner velges per enhet. «Mer» vises alltid, for der slås fanene på igjen.
-let skjulteFaner = (f => Array.isArray(f) ? f.filter(x => FANER.includes(x) && x !== 'mer') : [])(lesLokalt('forblanding_skjulte_faner'));
+// Skjulte faner velges per enhet. «I dag» vises alltid (varslene står der), og «Mer» (der slås fanene på igjen).
+const FASTE_FANER = ['idag', 'mer'];
+let skjulteFaner = (f => Array.isArray(f) ? f.filter(x => FANER.includes(x) && !FASTE_FANER.includes(x)) : [])(lesLokalt('forblanding_skjulte_faner'));
 let aktivFane = '';
 function visFaneknapper() {
   // En skjult fane vises likevel mens den er åpen, f.eks. når du kommer dit fra et varsel
   document.querySelectorAll('#faner button').forEach(b => { b.hidden = skjulteFaner.includes(b.dataset.fane) && b.dataset.fane !== aktivFane; });
-  $('faneIdagHint').hidden = !skjulteFaner.includes('idag');
 }
-$('faneListe').innerHTML = FANER.filter(f => f !== 'mer').map(f =>
+$('faneListe').innerHTML = FANER.filter(f => !FASTE_FANER.includes(f)).map(f =>
   `<label class="valg"><input type="checkbox" id="vis_${f}" value="${f}"${skjulteFaner.includes(f) ? '' : ' checked'}> ${document.querySelector(`#faner [data-fane=${f}]`).textContent}</label>`).join('');
 $('faneListe').onchange = () => {
   skjulteFaner = [...document.querySelectorAll('#faneListe input:not(:checked)')].map(i => i.value);
@@ -3270,7 +3269,7 @@ function visFane(f) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('#faner button').forEach(b => b.onclick = () => visFane(b.dataset.fane));
-visFane(FANER.find(f => !skjulteFaner.includes(f)));   // appen åpner på «I dag», eller den første fanen som vises
+visFane('idag');   // appen åpner alltid på «I dag»
 
 lastInn();
 $('versjon').textContent = VERSJON;
