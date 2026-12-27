@@ -217,14 +217,14 @@
   #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
-  #kuDialog, #dyrDialog, #utDialog, #ringDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
-  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop { background:#0007; }
+  #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   /* Kommentarer og påminnelse */
-  #kommTekst { width:100%; font:inherit; padding:10px; border:1px solid #bbb; border-radius:6px; resize:vertical; } #kommSkjema button { min-height:44px; margin-top:6px; } #kommentarer summary { cursor:pointer; padding:12px 0 4px; color:var(--grønn); font-weight:600; }
+  #kommTekst { width:100%; font:inherit; padding:10px; border:1px solid #bbb; border-radius:6px; resize:vertical; } #kommSkjema button { min-height:44px; margin-top:6px; } #kommentarer summary, #backup summary { cursor:pointer; padding:12px 0 4px; color:var(--grønn); font-weight:600; }
   .enkel-liste { list-style:none; margin:0; padding:0; } .enkel-liste li { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #eee; padding:8px 0; } .enkel-liste li > span:first-child { white-space:pre-wrap; overflow-wrap:anywhere; } .enkel-liste small { display:block; color:var(--grå); } .enkel-liste .slett { min-width:44px; min-height:44px; }
   #ringKort { background:var(--lys); border-radius:8px; padding:12px; margin-bottom:12px; } #ringKort.na { background:#fde3e0; } #ringKort h3 { margin:0; font-size:1rem; } #ringKort li { flex-wrap:wrap; border-color:#0002; } #ringKort small { color:#4a4a4a; }
-  .ring-knapper { display:flex; flex-wrap:wrap; gap:6px; } .ring-knapper button, #brKal { min-height:44px; } #brKal { width:100%; } #ringDialog .knapper button { flex:1; min-height:52px; }
+  .ring-knapper { display:flex; flex-wrap:wrap; gap:6px; } .ring-knapper button, #brKal { min-height:44px; } #brKal { width:100%; } #ringDialog .knapper button, #backupDialog .knapper button { flex:1; min-height:52px; }
   .bås i.tett { letter-spacing:0; font-size:.68rem; } #melking .spark { background:#e9e6df; color:#3d3a30; }
   /* Brunst */
   .kal-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; } .kal-nav b { text-align:center; } .kal-nav button { min-width:48px; min-height:44px; } #kalIdag { width:100%; min-height:44px; margin-top:8px; }
@@ -353,6 +353,14 @@
   </dialog>
 </div>
 
+<dialog id="backupDialog" class="ikke-utskrift" aria-labelledby="backupTittel">
+  <h2 id="backupTittel">Hente tilbake backup?</h2>
+  <p id="backupHva" style="font-weight:600"></p>
+  <p id="backupNå"></p>
+  <p>Alt du har i appen nå, blir byttet ut. Appen tar en kopi av det først.</p>
+  <p id="backupDelt" style="color:var(--rød);font-weight:600">Synkronisering er på, så dette skjer på alle enhetene med samme gårdskode.</p>
+  <div class="knapper"><button id="backupJa">Hent tilbake</button><button class="sek" id="backupNei">Avbryt</button></div>
+</dialog>
 <dialog id="ringDialog" class="ikke-utskrift" aria-labelledby="ringDialogTittel">
   <h2 id="ringDialogTittel">📞 Husk å ringe dyrlegen</h2>
   <ul id="ringDialogListe" class="enkel-liste"></ul>
@@ -765,6 +773,18 @@
   </div>
 </section>
 
+<section class="ikke-utskrift" data-fane="mer" id="backup">
+  <h2>Backup</h2>
+  <p class="hint">Lagre alle dataene i en fil, og legg den et trygt sted utenfor telefonen.</p>
+  <div class="knapper"><button id="backupLagre">💾 Lagre backup</button><button class="sek" id="backupVelg">Hent tilbake fra fil</button></div>
+  <input type="file" id="backupFil" accept=".json,application/json" hidden>
+  <p class="hint" id="backupMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
+  <p class="hint" id="backupSist"></p>
+  <details><summary>Automatiske kopier på denne enheten (<span id="backupAntall">0</span>)</summary>
+    <p class="hint">Appen tar en kopi første gang den åpnes hver dag, og før dataene byttes ut. Kopiene forsvinner hvis appen slettes.</p>
+    <ul id="backupListe" class="enkel-liste"></ul></details>
+</section>
+
 <section class="ikke-utskrift" data-fane="mer" id="normer">
   <h2>Normer i beregningene</h2>
   <p class="hint" style="margin-top:0">Tallene appen bruker i fôrplanen. Energi følger NorFor; AAT bygger på eldre norsk norm (omtrentlig).
@@ -787,7 +807,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '66 (27.12.2026)';
+const VERSJON = '67 (27.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3384,6 +3404,7 @@ async function oppdaterApp() {
 <script src="brunst.js"></script>
 <script src="utmeldt.js"></script>
 <script src="idag.js"></script>
+<script src="backup.js"></script>
 <script type="module" src="sync.js"></script>
 <script>setTimeout(() => { if (!window.synk) { const s = $('synkStatus'); if (s.textContent === 'Laster …') s.textContent = 'Synkronisering er ikke tilgjengelig akkurat nå (krever nett første gang).'; } }, 8000);</script>
 </body>

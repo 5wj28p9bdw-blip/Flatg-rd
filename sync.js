@@ -115,9 +115,10 @@ if (!config) {
       kode = nyKode(); lagreKode(kode); sistKjent = null;
       visTilstand(kode); lytt('start');
     },
-    koble(inn) {
+    async koble(inn) {
       const k = renskKode(inn);
       if (!k) { status('Ugyldig kode. Den skal ha 16 tegn, f.eks. ABCD-EFGH-JKLM-NPQR.'); return; }
+      await window.taBackup?.('kobling');   // dataene her blir byttet ut med gårdens
       kode = k; lagreKode(kode); sistKjent = null;
       $('kodeInn').value = '';
       visTilstand(kode); status('Kobler til …'); lytt('koble');
