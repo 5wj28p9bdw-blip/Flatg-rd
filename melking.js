@@ -167,18 +167,27 @@ function visMelking() {
   // Plass 1–8 til høyre og 9–16 til venstre, laveste tall nederst
   const side = (fra, til) => m.kuer.filter(k => k.plass >= fra && k.plass <= til).reverse().map(bås).join('');
   const tilstand = k => sperrerFor(k).length ? ' ' + sperrerFor(k)[0].felt : tankKlar(k) ? ' klar' : '';
-  const binge = b => `<div class="binge"><span class="binge-topp"><b>${KALVEBOKSER.includes(b) ? 'Boks ' + b[1] : plassNavn(b)}</b></span>${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
+  // Kraftfôr per dag: vises når det er lagt inn, og er en knapp når kartet redigeres
+  const fôr = sted => {
+    const kg = kraftfôrKg(sted), tekst = kg ? `🌾 ${kgTekst(kg)} kg/dag` : '＋ Kraftfôr', til = fôrSted(sted);
+    return kartRediger ? `<button class="kfôr" data-kfor="${sted}" aria-label="Kraftfôr til ${til}: ${kg ? kgTekst(kg) + ' kg per dag, endre' : 'legg inn'}">${tekst}</button>`
+      : kg ? `<span class="kfôr" aria-label="Kraftfôr til ${til}: ${kgTekst(kg)} kg per dag">${tekst}</span>` : '';
+  };
+  const kvigefôr = fôr('kviger');
+  const binge = b => `<div class="binge"><span class="binge-topp"><b>${KALVEBOKSER.includes(b) ? 'Boks ' + b[1] : plassNavn(b)}</b></span>${KALVEBOKSER.includes(b) ? '' : fôr(b)}${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
       ${nrMerke(k, nrFor(k))}<span>${esc(harNavn(k) ? melkFullt(k) : 'Uten navn')}${merkerFor(k).length ? ' ' + merkerFor(k).map(x => x.ikon).join('') : ''}</span></button>`).join('')}
     ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ ${KALVEBOKSER.includes(b) ? 'Kalv' : 'Dyr'}</button>` : ''}</div>`;
   $('fjøsKart').innerHTML = `<div class="binger">${binge('b2')}${binge('b1')}</div>
     <div class="fôrbrett"><span>Fôrbrett</span></div>
-    <div class="båsrad ekstra">${side(17, 20)}</div>
+    <div class="båsrad ekstra${kvigefôr ? ' medfôr' : ''}">${kvigefôr ? `<div class="kvigefôr"><b>Kvigene samlet</b>${kvigefôr}</div>` : ''}${side(17, 20)}</div>
     <div class="gang">Gang</div><div class="gang">Gang</div>
     <div class="båsrad">${side(9, 16)}</div>
     <div class="båsrad">${side(1, 8)}</div>
     <div class="binger ende">${binge('b4')}${binge('b3')}</div>
     <div class="binger ende høyre">${binge('b6')}${binge('b5')}</div>
     <div class="kalver" role="group" aria-label="Kalvebokser"><div class="gang">Gang</div><div class="kalvebokser">${KALVEBOKSER.map(binge).join('')}</div></div>`;
+  const fôrRader = FÔR_STEDER.filter(kraftfôrKg);
+  $('kforListe').innerHTML = fôrRader.length ? `<b>🌾 Kraftfôr per dag</b>${fôrRader.map(s => `<span>${s === 'kviger' ? 'Kvigene, plass 17–20 samlet' : plassNavn(s)}<b>${kgTekst(kraftfôrKg(s))} kg</b></span>`).join('')}${fôrRader.length > 1 ? `<span class="sum">Til sammen<b>${kgTekst(fôrRader.reduce((a, s) => a + kraftfôrKg(s), 0))} kg</b></span>` : ''}` : '';
   $('melkListe').innerHTML = rader.map((r, i) => {
     if (typeof r === 'string') {
       const o = +r.slice(1), n = organListe(m, o).length;
@@ -282,6 +291,43 @@ $('kuDialog').onclick = e => { if (e.target === $('kuDialog')) $('kuDialog').clo
 // Låses igjen når du går ut av fanen eller appen, så listen ikke endres ved et uhell
 function låsMelkeliste() { if ((melkRediger || kartRediger) && !melkDrar) { melkRediger = false; kartRediger = false; visMelking(); } }
 $('melkRediger').onclick = () => { melkRediger = !melkRediger; visMelking(); };
+
+// ---------- Kraftfôr til bingene og kvigene ----------
+// { kg: { b1: 6, …, kviger: 8 } } – kg per dag til hele bingen; kvigene på plass 17–20 har én samlet mengde
+const KFÔR_NØKKEL = '_kraftbinger', FÔR_STEDER = [...BINGER.filter(b => !KALVEBOKSER.includes(b)), 'kviger'];
+const kraftfôrKg = sted => tall(data.lager[KFÔR_NØKKEL]?.kg?.[sted]);
+const kgTekst = kg => kg.toLocaleString('nb-NO', { maximumFractionDigits: 1 });
+const fôrSted = sted => sted === 'kviger' ? 'kvigene på plass 17–20' : plassNavn(sted).toLowerCase();
+let fôrValgt = null;
+// Tomt felt = 0 (fjernes). Null = ugyldig
+function lestFôr() {
+  const t = $('kforKg').value.trim().replace(',', '.');
+  return t === '' ? 0 : /^\d+(\.\d+)?$/.test(t) && +t <= 500 ? Math.round(+t * 10) / 10 : null;
+}
+function visFôrPerDyr() {
+  const n = melkData().kuer.filter(k => !erTom(k) && (fôrValgt === 'kviger' ? k.plass >= 17 && k.plass <= 20 : k.plass === fôrValgt)).length, kg = lestFôr();
+  $('kforFeil').textContent = '';
+  $('kforPerDyr').textContent = !n ? 'Ingen dyr er lagt inn her ennå.' : kg ? `${n} dyr – ${fmt(kg / n, 1)} kg per dyr i snitt` : `${n} dyr`;
+}
+$('fjøsKart').addEventListener('click', e => {
+  const b = e.target.closest('[data-kfor]');
+  if (!b || !kartRediger) return;
+  fôrValgt = b.dataset.kfor;
+  $('kforTittel').textContent = 'Kraftfôr til ' + fôrSted(fôrValgt);
+  $('kforKg').value = kraftfôrKg(fôrValgt) ? String(kraftfôrKg(fôrValgt)).replace('.', ',') : '';
+  visFôrPerDyr();
+  $('kforDialog').showModal();
+});
+$('kforKg').oninput = visFôrPerDyr;
+$('kforAvbryt').onclick = () => $('kforDialog').close();
+$('kforSkjema').onsubmit = e => {
+  e.preventDefault();
+  const kg = lestFôr();
+  if (kg === null) { $('kforFeil').textContent = 'Skriv et tall mellom 0 og 500, for eksempel 7,5.'; return $('kforKg').focus(); }
+  data.lager[KFÔR_NØKKEL] = { kg: { ...data.lager[KFÔR_NØKKEL]?.kg, [fôrValgt]: kg } };
+  $('kforDialog').close();
+  lagre(); visMelking();
+};
 
 // ---------- Huk av i kartet ----------
 $('kartRediger').onclick = () => { kartRediger = !kartRediger; visMelking(); };
