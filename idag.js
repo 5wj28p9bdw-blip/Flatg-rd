@@ -1,4 +1,4 @@
-// Tillegg på «I dag»: kommentarer, og påminnelse kl. 09.00 om å ringe dyrlegen når brunst er registrert.
+// Tillegg på «I dag»: daglige gjøremål, kommentarer, og påminnelse kl. 09.00 om å ringe dyrlegen når brunst er registrert.
 // Bruker globale funksjoner/variabler fra index.html, melking.js og brunst.js.
 const KOMM_NØKKEL = '_kommentarer', MAKS_KOMM = 100;
 const kommentarer = () => data.lager[KOMM_NØKKEL]?.liste || [];
@@ -30,6 +30,65 @@ $('kommentarer').addEventListener('click', e => {
   lagre(); visKommentarer();
   visAngre('Kommentaren er slettet', JSON.parse(før), aktiv);
 });
+
+// ---------- Daglige gjøremål ----------
+// { liste: [{ id, navn, gjort }] } – gjort = tidspunktet det sist ble huket av, så hakene er borte av seg selv neste dag.
+// Lista deles mellom enhetene; om den vises, velges på hver enhet.
+const GJØR_NØKKEL = '_gjøremål', GJØR_AV = 'forblanding_uten_gjøremål';
+let gjørRediger = false, gjørDag = '';
+const gjøremål = () => data.lager[GJØR_NØKKEL]?.liste || [];
+const erGjort = g => !!g.gjort && lokalDag(g.gjort) === iDag();
+const klokke = iso => new Date(iso).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+function endreGjøremål(fn) {
+  const l = structuredClone(gjøremål());
+  data.lager[GJØR_NØKKEL] = { liste: fn(l) || l };
+  lagre(); visGjøremål();
+}
+function visGjøremål() {
+  const på = lesLokalt(GJØR_AV) !== true, l = gjøremål(), gjort = l.filter(erGjort).length;
+  gjørDag = iDag();
+  $('visGjøremål').checked = på;
+  $('gjøremål').classList.toggle('avslått', !på);
+  $('gjørRediger').textContent = gjørRediger ? '✓ Ferdig' : '✏️ Rediger';
+  $('gjørRediger').classList.toggle('sek', !gjørRediger);
+  $('gjørVerktøy').hidden = !gjørRediger;
+  $('gjørStatus').textContent = !l.length ? (gjørRediger ? '' : 'Ingen gjøremål ennå. Trykk «Rediger» for å legge til.')
+    : gjørRediger ? '' : gjort === l.length ? '✓ Alt er gjort i dag' : `${gjort} av ${l.length} gjort i dag`;
+  $('gjørListe').innerHTML = l.map((g, i) => gjørRediger
+    ? `<li><span>${esc(g.navn)}</span><span class="gjør-knapper"><button class="ikon" data-gjørflytt="-1" data-id="${esc(g.id)}" aria-label="Flytt ${esc(g.navn)} opp"${i ? '' : ' disabled'}>▲</button><button class="ikon" data-gjørflytt="1" data-id="${esc(g.id)}" aria-label="Flytt ${esc(g.navn)} ned"${i < l.length - 1 ? '' : ' disabled'}>▼</button><button class="ikon slett" data-gjørslett data-id="${esc(g.id)}" aria-label="Fjern ${esc(g.navn)}">✕</button></span></li>`
+    : `<li class="${erGjort(g) ? 'gjort' : ''}"><label class="valg"><input type="checkbox" data-gjør="${esc(g.id)}"${erGjort(g) ? ' checked' : ''}><span>${esc(g.navn)}${erGjort(g) ? `<small>Gjort kl. ${klokke(g.gjort)}</small>` : ''}</span></label></li>`).join('');
+}
+$('gjørListe').addEventListener('change', e => {
+  const id = e.target.dataset.gjør, på = e.target.checked;
+  if (!id) return;
+  endreGjøremål(l => { const g = l.find(x => x.id === id); if (g) g.gjort = på ? new Date().toISOString() : ''; });
+  $('gjørListe').querySelector(`[data-gjør="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+});
+$('gjørListe').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const { id } = b.dataset;
+  if ('gjørslett' in b.dataset) {
+    const før = JSON.stringify(data), navn = gjøremål().find(g => g.id === id)?.navn;
+    endreGjøremål(l => l.filter(g => g.id !== id));
+    return visAngre(`${navn} er fjernet`, JSON.parse(før), aktiv);
+  }
+  endreGjøremål(l => {
+    const i = l.findIndex(g => g.id === id), til = i + +b.dataset.gjørflytt;
+    if (i >= 0 && l[til]) [l[i], l[til]] = [l[til], l[i]];
+  });
+});
+$('gjørSkjema').onsubmit = e => {
+  e.preventDefault();
+  const navn = $('gjørNavn').value.trim();
+  if (navn) endreGjøremål(l => { l.push({ id: nyId(), navn, gjort: '' }); });
+  $('gjørNavn').value = ''; $('gjørNavn').focus();
+};
+$('gjørRediger').onclick = () => { gjørRediger = !gjørRediger; visGjøremål(); };
+function låsGjøremål() { if (gjørRediger) { gjørRediger = false; $('gjørNavn').value = ''; visGjøremål(); } }
+function brukGjøremål(på) { skrivLokalt(GJØR_AV, !på); låsGjøremål(); visGjøremål(); }
+$('visGjøremål').onchange = e => brukGjøremål(e.target.checked);
+$('gjørSkjul').onclick = () => { brukGjøremål(false); kortMelding('gjørMelding', 'Gjøremål er slått av på denne telefonen. Du kan slå det på igjen under «Mer».', 8000); };
 
 // ---------- Ring dyrlegen ----------
 // Brunsthendelser med ring = 'ÅÅÅÅ-MM-DDT09:00' som ikke er kvittert ut. Faller bort når hun er inseminert, eller etter to døgn.
@@ -93,7 +152,7 @@ function tilKalender(id) {
 }
 $('brKal').onclick = () => tilKalender($('brKal').dataset.id);
 
-function visIdagEkstra() { visKommentarer(); visRing(); }
+function visIdagEkstra() { visGjøremål(); visKommentarer(); visRing(); }
 visIdagEkstra(); sjekkRing();
-setInterval(() => { visRing(); sjekkRing(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { visIdagEkstra(); sjekkRing(); } });
+setInterval(() => { if (gjørDag !== iDag()) visGjøremål(); visRing(); sjekkRing(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) låsGjøremål(); else { visIdagEkstra(); sjekkRing(); } });

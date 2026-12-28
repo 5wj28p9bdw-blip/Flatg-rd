@@ -224,6 +224,9 @@
   #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop, #kforDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   #nyVersjon:not([hidden]) { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:60px; padding:8px 14px; border-radius:10px; background:#1f4a28; color:#fff; font-weight:600; box-shadow:0 3px 12px #0005; } #nyVersjonKnapp { background:#fff; color:#1f4a28; min-height:44px; margin:0; }
+  /* Gjøremål */
+  #gjøremål.avslått { display:none; } #gjørMelding:empty { display:none; } #gjørRediger { min-height:44px; } #gjørSkjema { margin-top:12px; } #gjørSkjema button, #gjørSkjul { min-height:44px; margin-top:8px; } #gjørSkjul { margin-top:16px; }
+  #gjørListe label.valg { flex:1; min-height:48px; margin:0; font-size:1rem; } #gjørListe label.valg input { flex:none; width:26px; height:26px; margin-right:10px; } #gjørListe .gjort label > span { color:var(--grå); } .gjør-knapper { flex:none; display:flex; } .gjør-knapper .ikon { min-width:40px; min-height:44px; margin:0; }
   /* Kommentarer og påminnelse */
   #kommTekst { width:100%; font:inherit; padding:10px; border:1px solid #bbb; border-radius:6px; resize:vertical; } #kommSkjema button { min-height:44px; margin-top:6px; } #kommentarer summary, #backup summary { cursor:pointer; padding:12px 0 4px; color:var(--grønn); font-weight:600; }
   .enkel-liste { list-style:none; margin:0; padding:0; } .enkel-liste li { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #eee; padding:8px 0; } .enkel-liste li > span:first-child { white-space:pre-wrap; overflow-wrap:anywhere; } .enkel-liste small { display:block; color:var(--grå); } .enkel-liste .slett { min-width:44px; min-height:44px; }
@@ -276,6 +279,20 @@
   <div class="knapper"><button id="regAlle" hidden>✓ Registrer alle dagens blandinger</button></div>
   <p class="hint" id="idagMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 </section>
+<section class="ikke-utskrift" data-fane="idag" id="gjøremål">
+  <div class="tittelrad"><h2>✅ Gjøremål</h2><button id="gjørRediger" class="sek"></button></div>
+  <p class="hint" id="gjørStatus" aria-live="polite" style="margin-top:0"></p>
+  <ul id="gjørListe" class="enkel-liste"></ul>
+  <div id="gjørVerktøy" hidden>
+    <form id="gjørSkjema">
+      <label for="gjørNavn">Nytt gjøremål som skal gjøres hver dag</label>
+      <input id="gjørNavn" maxlength="60" autocomplete="off" placeholder="f.eks. vaske tanken">
+      <button>Legg til</button>
+    </form>
+    <button class="sek" id="gjørSkjul">Ikke vis gjøremål på denne telefonen</button>
+  </div>
+</section>
+<p class="hint ikke-utskrift" data-fane="idag" id="gjørMelding" aria-live="polite" style="color:var(--grønn);font-weight:600"></p>
 <section class="ikke-utskrift" data-fane="idag" id="kommentarer">
   <h2>💬 Kommentar</h2>
   <form id="kommSkjema">
@@ -764,6 +781,7 @@
   <h2>Faner som vises</h2>
   <p class="hint" style="margin-top:0">Gjelder bare denne telefonen. Ingenting slettes. «I dag» og «Mer» vises alltid.</p>
   <div id="faneListe"></div>
+  <label class="valg" style="min-height:44px"><input type="checkbox" id="visGjøremål"> Vis gjøremål på «I dag»</label>
 </section>
 
 <section class="ikke-utskrift" id="synk" data-fane="mer">
@@ -824,7 +842,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '70 (28.12.2026)';
+const VERSJON = '71 (28.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3381,6 +3399,7 @@ function visFane(f) {
   if (!FANER.includes(f)) f = 'idag';
   if (f === 'idag') { visIdag(); window.visIdagEkstra?.(); }
   if (f !== 'melking') window.låsMelkeliste?.();
+  if (f !== 'idag') window.låsGjøremål?.();
   if (f === 'melking') window.visMelking?.();
   if (f === 'brunst' && window.visBrunst) { brStandardDato(); visBrunst(); }
   $('reseptChips').hidden = !['blanding', 'plan', 'lager'].includes(f);
@@ -3406,6 +3425,7 @@ function opptatt() {
   return !!document.querySelector('dialog[open]') || !$('blandemodus').hidden || !!$('kommTekst').value.trim()
     || a?.matches('textarea, select, input:not([type=checkbox], [type=radio])')
     || (typeof kartRediger !== 'undefined' && (kartRediger || melkRediger))
+    || (typeof gjørRediger !== 'undefined' && gjørRediger)
     || Date.now() - sistRørt < (rørtFelt ? 60000 : 5000);   // tid til å gjøre seg ferdig, og til at siste endring er sendt
 }
 function lastNyVersjon() {
