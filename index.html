@@ -110,7 +110,7 @@
   #melkRediger, #kartRediger { min-height:44px; }
   #melketStatus { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 10px; min-height:44px; margin-bottom:8px; } #melketNullstill { min-height:44px; margin:0; }
   .melket-spor { flex:1 0 100%; height:10px; border-radius:5px; background:#e4e4e4; overflow:hidden; } #melketStrek { height:100%; background:var(--grønn); }
-  #melking .mnr.melket { background:var(--grønn); font-size:1.15rem; }
+  #melking .mnr.melket { font-size:1.15rem; box-shadow:0 0 0 1px #fff, 0 0 0 4px #3f9a50; }
   .bås.melket:not(.medisin, .råmelk) .ku, .bingedyr.melket:not(.medisin, .råmelk) { background:#d6ecd9; }
   #kartMelding { position:sticky; bottom:12px; margin:8px 0 0; } #kartMelding:not(:empty) { background:#222; color:#fff; border-radius:8px; padding:10px 12px; }
   .tittelrad h2 { margin:0; } .tittelrad select { width:auto; max-width:100%; }
@@ -842,7 +842,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '71 (28.12.2026)';
+const VERSJON = '72 (29.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',

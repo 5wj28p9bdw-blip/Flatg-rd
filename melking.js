@@ -154,7 +154,7 @@ function visMelking() {
   $('melketTekst').textContent = `${melkingNå() % 2 ? 'Kveldsmelking' : 'Morgenmelking'}: ${alle ? '✓ alle ' + antMelket : antMelket + ' av ' + melkes.length} melket`;
   $('melketStrek').style.width = (melkes.length ? 100 * antMelket / melkes.length : 0) + '%';
   $('melketNullstill').disabled = !antMelket;   // alltid synlig, så kartet ikke flytter seg ved første hake
-  const nrMerke = (k, nr) => erMelket(k) ? '<span class="mnr melket">✓</span>' : nr ? `<span class="mnr o${k.organ}">${nr}</span>` : '';
+  const nrMerke = (k, nr) => erMelket(k) ? `<span class="mnr o${k.organ} melket">✓</span>` : nr ? `<span class="mnr o${k.organ}">${nr}</span>` : '';
   const trykt = k => kartRediger ? '' : k.av ? '' : ` aria-pressed="${erMelket(k)}"`;
   const nrFor = k => organListe(m, k.organ).indexOf(k) + 1;
   const bås = k => {
