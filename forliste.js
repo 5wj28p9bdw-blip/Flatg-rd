@@ -156,12 +156,21 @@
       <label class="valg"><input type="checkbox" id="fkHoldTs" checked> Hold kg TS som i planen (juster kg fôr etter TS i mine fôrmidler)</label>
       <label class="valg"><input type="checkbox" id="fkFjern" checked> Fjern grovfôr og kraftfôr i resepten som ikke er med i planen</label>
       <div class="knapper"><button id="brukFkPlan">✓ Bruk fôrplanen i «${esc(r.navn || 'resepten')}»</button></div>
+      <p class="hint">Eller bruk bare kraftfôret etter dager i melk, uten å endre blandingen:</p>
+      <div class="knapper">${[1, 2].map(n => `<button class="sek" data-ytplan="${n}">Bruk i Ytelse, ${n}. slått</button>`).join('')}</div><p class="varsel" id="fkYtFeil"></p>
       <details class="mer"><summary>Teksten appen leste</summary><pre style="white-space:pre-wrap;font-size:.75rem">${esc(linjer.join('\n'))}</pre></details>
     </div>`;
     const oppdater = () => tegn(false);
     ['fkRasjon', 'fkGrunnlag'].forEach(id => $(id) && ($(id).onchange = () => tegn(true)));
     $('fkBlandKraft').oninput = oppdater;
     $('brukFkPlan').onclick = bruk;
+    ut().querySelectorAll('[data-ytplan]').forEach(b => b.onclick = () => {
+      const ras = rasjonNå(), k = ras.fôr.find(f => f.kraft);
+      if (!k || !plan.dager.length || k.kg.length !== plan.dager.length) { $('fkYtFeil').textContent = 'Fant ikke kraftfôr for hvert laktasjonstrinn i denne rasjonen. Skriv planen inn for hånd under Ytelse.'; return; }
+      planTilYtelse(+b.dataset.ytplan, { navn: ras.navn, dager: plan.dager, melk: plan.melk, kg: k.kg });
+      visFane('ytelse');
+      if (slåttNr() !== +b.dataset.ytplan) $('ytPlanNavn').textContent = `Planen for ${b.dataset.ytplan}. slått er lagret. Bytt slått øverst for å se den.`;
+    });
     tegn(true);
   }
 

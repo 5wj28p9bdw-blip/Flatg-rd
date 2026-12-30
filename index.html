@@ -224,8 +224,8 @@
   #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
-  #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog, #kforDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
-  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop, #kforDialog::backdrop { background:#0007; }
+  #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog, #kforDialog, #ytDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop, #kforDialog::backdrop, #ytDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   #nyVersjon:not([hidden]) { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:60px; padding:8px 14px; border-radius:10px; background:#1f4a28; color:#fff; font-weight:600; box-shadow:0 3px 12px #0005; } #nyVersjonKnapp { background:#fff; color:#1f4a28; min-height:44px; margin:0; }
   /* Gjøremål */
@@ -237,6 +237,14 @@
   #ringKort { background:var(--lys); border-radius:8px; padding:12px; margin-bottom:12px; } #ringKort.na { background:#fde3e0; } #ringKort h3 { margin:0; font-size:1rem; } #ringKort li { flex-wrap:wrap; border-color:#0002; } #ringKort small { color:#4a4a4a; }
   .ring-knapper { display:flex; flex-wrap:wrap; gap:6px; } .ring-knapper button, #brKal { min-height:44px; } #brKal { width:100%; } #ringDialog .knapper button, #backupDialog .knapper button, #kforDialog .knapper button { flex:1; min-height:52px; }
   .bås i.tett { letter-spacing:0; font-size:.68rem; } #melking .spark { background:#e9e6df; color:#3d3a30; }
+  /* Ytelse */
+  #ytelse { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
+  #ytelse .br-typer label { position:relative; margin:0; color:#222; }
+  #ytelse fieldset { border:0; margin:0; padding:0; } #ytBrukAlle, #veiSkjema button, #ytBruk, #ytAvsint { width:100%; min-height:48px; margin-top:12px; }
+  #ytPlanRad, #ytPlanHent button { width:100%; min-height:44px; margin-top:8px; } #ytPlan th { vertical-align:bottom; } #ytPlan input, #veiTabell input { text-align:right; min-height:44px; } #veiTabell th + th, #veiTabell td + td { width:29%; } #veiTabell td:first-child { overflow-wrap:anywhere; font-weight:600; } #veiDato { margin-bottom:8px; }
+  #ytForslag { background:var(--lys); border-radius:8px; padding:12px; margin-top:10px; } #ytForslag small { display:block; color:var(--grå); } #ytForslag p { font-size:.88rem; margin:8px 0 0; }
+  #ytDialog label:not(.valg) { margin-top:12px; } #ytDialog .knapper button { flex:1; min-height:48px; } #ytVeiinger { list-style:none; margin:0; padding:0; } #ytVeiinger li { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding:6px 0; } #ytVeiinger small { display:block; color:var(--grå); }
+  .yt-kurve { width:100%; display:block; } .yt-kurve text { font-size:11px; fill:#666; } .yt-tegn { display:flex; gap:16px; font-size:.82rem; margin-top:14px; } .yt-tegn i { display:inline-block; width:18px; border-top:2px solid #2f6b3a; vertical-align:middle; margin-right:6px; } .yt-tegn i.plan { border-top:2px dashed #8a8a8a; }
   /* Brunst */
   .kal-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; } .kal-nav b { text-align:center; } .kal-nav button { min-width:48px; min-height:44px; } #kalIdag { width:100%; min-height:44px; margin-top:8px; }
   #brKalender { table-layout:fixed; margin-top:8px; } #brKalender td { vertical-align:top; } #brKalender td + td, #brKalender th + th { border-left:1px solid #ddd; padding-left:10px; }
@@ -266,6 +274,7 @@
   <button data-fane="idag">I dag</button>
   <button data-fane="melking">Melking</button>
   <button data-fane="brunst">Brunst</button>
+  <button data-fane="ytelse">Ytelse</button>
   <button data-fane="blanding">Blanding</button>
   <button data-fane="plan">Fôrplan</button>
   <button data-fane="lager">Lager</button>
@@ -490,6 +499,48 @@
       <button type="button" class="sek ut-knapp" id="dyrUt">Slaktet eller solgt …</button>
     </form>
   </dialog>
+</div>
+
+<!-- ================= YTELSE ================= -->
+<div data-fane="ytelse" id="ytelse">
+  <div>
+    <section><h2>🌱 Grovfôr nå</h2>
+      <fieldset class="br-typer" aria-label="Hvilken slått får kyrne?">
+        <label><input type="radio" name="ytSlått" value="1"><span>1. slått</span></label>
+        <label><input type="radio" name="ytSlått" value="2"><span>2. slått</span></label>
+      </fieldset>
+      <p class="varsel" id="ytMangler" role="status"></p></section>
+    <section><h2>🌾 Kraftfôr per stell</h2><div id="ytListe"></div><p id="ytSum"></p>
+      <button type="button" id="ytBrukAlle" hidden></button>
+      <p class="hint">Mengden følger fôrplanen etter dager i melk, og justeres etter siste veiing. Ta grensene med fôringsrådgiveren, og følg med på hold, appetitt og møkk.</p></section>
+  </div>
+  <div>
+    <section><h2>⚖️ Melkeveiing</h2>
+      <form id="veiSkjema" novalidate><label for="veiDato">Dato</label><input type="date" id="veiDato">
+        <table id="veiTabell"><thead><tr><th>Ku</th><th>Morgen, kg</th><th>Kveld, kg</th></tr></thead><tbody id="veiRader"></tbody></table>
+        <p class="varsel" id="veiFeil" role="alert"></p><button>Lagre veiingen</button></form></section>
+    <section><h2>🌙 Avsining</h2><div id="avsinListe"></div></section>
+    <section><h2 id="ytPlanTittel"></h2><p class="hint" id="ytPlanNavn" style="margin-top:0"></p>
+      <table id="ytPlan"><thead><tr><th>Dager i melk</th><th>Kg melk</th><th>Kg kraftfôr per dag</th></tr></thead><tbody id="ytPlanRader"></tbody></table>
+      <p class="varsel" id="ytPlanFeil" role="alert"></p>
+      <button type="button" class="sek" id="ytPlanRad">＋ Nytt trinn</button><div id="ytPlanHent"></div>
+      <p class="hint">Har du planen som PDF eller bilde fra Felleskjøpet? Les den inn under Fôrplan, og trykk «Bruk i Ytelse».</p></section>
+    <section><details id="ytInnst"><summary><b>Innstillinger</b></summary>
+      <div class="rad" id="ytValgFelt" style="margin-top:12px;align-items:end"></div><p class="varsel" id="ytValgFeil" role="alert"></p></details></section>
+  </div>
+  <dialog id="ytDialog" aria-labelledby="ytTittel"><form method="dialog">
+    <h2 id="ytTittel"></h2><p id="ytInfo" style="margin:0"></p>
+    <div id="ytForslag"></div><button type="button" id="ytBruk">Bruk forslaget</button>
+    <div id="ytKurveBoks"></div>
+    <label for="ytGis">Kraftfôr hun får nå (kg per dag)</label><input id="ytGis" inputmode="decimal" autocomplete="off" maxlength="5">
+    <label class="valg"><input type="checkbox" id="ytLås"> Lås denne mengden</label>
+    <div id="ytKalvetFelt"><label for="ytKalvet">Siste kalving</label><input type="date" id="ytKalvet"></div>
+    <div id="ytAvsinFelt"><label for="ytAvsin">Dato for avsining</label><input type="date" id="ytAvsin"><p class="hint" id="ytAvsinHint"></p></div>
+    <p class="varsel" id="ytFeil" role="alert"></p>
+    <h3>Veiinger</h3><ul id="ytVeiinger"></ul>
+    <button type="button" class="sek" id="ytAvsint"></button>
+    <div class="knapper"><button>Ferdig</button></div>
+  </form></dialog>
 </div>
 
 <!-- ================= BLANDING ================= -->
@@ -853,7 +904,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '75 (30.12.2026)';
+const VERSJON = '76 (30.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -980,7 +1031,7 @@ function visReseptvalg() {
 }
 
 function lastInn() {
-  window.visMelking?.(); window.visBrunst?.(); window.visUtmeldt?.(); window.visIdagEkstra?.();
+  window.visMelking?.(); window.visBrunst?.(); window.visUtmeldt?.(); window.visYtelse?.(); window.visIdagEkstra?.();
   const r = data.resepter[aktiv];
   $('reseptnavn').value = r.navn ?? '';
   $('antallDyr').value = r.antallDyr ?? '';
@@ -3222,7 +3273,7 @@ function byttResept(i) {
 
 // ---------- Varsler samlet ----------
 function samleVarsler() {
-  const v = [...(window.melkVarsler?.() || []), ...(window.brunstVarsler?.() || [])];
+  const v = [...(window.melkVarsler?.() || []), ...(window.brunstVarsler?.() || []), ...(window.ytelseVarsler?.() || [])];
   const sett = new Set();
   data.resepter.forEach((r, ri) => {
     const navn = r.navn || 'Uten navn';
@@ -3390,7 +3441,7 @@ document.addEventListener('change', e => {
   setTimeout(() => { if (JSON.stringify(data) !== d) visAngre('Fôrmidlene er slått sammen', JSON.parse(d), a); }, 250);
 }, true);
 
-const FANER = ['idag', 'melking', 'brunst', 'blanding', 'plan', 'lager', 'logg', 'mer'];
+const FANER = ['idag', 'melking', 'brunst', 'ytelse', 'blanding', 'plan', 'lager', 'logg', 'mer'];
 // Skjulte faner velges per enhet. «I dag» vises alltid (varslene står der), og «Mer» (der slås fanene på igjen).
 const FASTE_FANER = ['idag', 'mer'];
 let skjulteFaner = (f => Array.isArray(f) ? f.filter(x => FANER.includes(x) && !FASTE_FANER.includes(x)) : [])(lesLokalt('forblanding_skjulte_faner'));
@@ -3412,6 +3463,7 @@ function visFane(f) {
   if (f !== 'melking') window.låsMelkeliste?.();
   if (f !== 'idag') window.låsGjøremål?.();
   if (f === 'melking') window.visMelking?.();
+  if (f === 'ytelse') window.visYtelse?.();
   if (f === 'brunst' && window.visBrunst) { brStandardDato(); visBrunst(); }
   $('reseptChips').hidden = !['blanding', 'plan', 'lager'].includes(f);
   document.querySelectorAll('main [data-fane]').forEach(el => { el.hidden = el.dataset.fane !== f; });
@@ -3496,6 +3548,7 @@ async function oppdaterApp() {
 <script src="melking.js"></script>
 <script src="brunst.js"></script>
 <script src="utmeldt.js"></script>
+<script src="ytelse.js"></script>
 <script src="idag.js"></script>
 <script src="backup.js"></script>
 <script type="module" src="sync.js"></script>
