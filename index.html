@@ -173,6 +173,7 @@
   .kalvebokser { grid-area:1 / 1; display:grid; border:3px solid #9a968a; } .kalvebokser .binge { min-height:96px; padding:5px; }
   .kalvebokser .binge + .binge { border-top:3px solid #9a968a; } .kalvebokser .binge-topp { font-size:.8rem; line-height:1.15; } .kalvebokser .bingedyr, .kalvebokser .nydyr { hyphens:auto; padding:4px 5px; font-size:.82rem; border-radius:10px; }
   .binger { display:grid; grid-template-rows:1fr 1fr; border:3px solid #9a968a; border-right:0; }
+  .binger.sammen { grid-template-rows:1fr; }
   .binger.ende { border-bottom:0; } .binger.ende .binge { min-height:92px; } .binger.høyre { border-right:3px solid #9a968a; border-left:0; }
   .binge { background:#f1e6c4; padding:6px; display:flex; flex-direction:column; gap:5px; } .binge + .binge { border-top:3px solid #9a968a; }
   .kfôr { display:block; width:100%; margin:0; padding:4px 6px; border-radius:8px; background:#fff7dc; color:#4d3f10; font-size:.88rem; font-weight:700; text-align:center; }   .kfôr.melk { background:#e3eefa; color:#24527a; } .kfôr.råmelk { background:#efe4f7; color:#5a2d78; } #kforKgFelt, #kforMelkFelt { margin-top:14px; }
@@ -852,7 +853,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '74 (29.12.2026)';
+const VERSJON = '75 (30.12.2026)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',

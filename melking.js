@@ -10,7 +10,10 @@ const ENDEBINGER = BINGER.slice(2, 6);
 const FJØS_NØKKEL = '_fjøs';
 const ENDE_NØKKEL = '_fjøsEnde';   // endebingene har egen nøkkel av samme grunn: versjon 58–61 kjenner bare binge 1 og 2
 const KALV_NØKKEL = '_kalvebokser';   // versjon 63 kjenner ikke kalveboksene
-const plassNavn = p => KALVEBOKSER.includes(p) ? 'Kalveboks ' + p[1] : BINGER.includes(p) ? 'Binge ' + p[1] : 'Plass ' + p;
+// Binge 1 og 2 kan slås sammen til én. Dyrene beholder b1/b2, så de står riktig igjen når bingen deles. Fôret til den store bingen lagres som 'b12'.
+const SLÅTT_NØKKEL = '_bingeSammen';
+const erSlått = () => !!data.lager[SLÅTT_NØKKEL]?.på;
+const plassNavn = p => p === 'b12' || (erSlått() && (p === 'b1' || p === 'b2')) ? 'Binge 1+2' : KALVEBOKSER.includes(p) ? 'Kalveboks ' + p[1] : BINGER.includes(p) ? 'Binge ' + p[1] : 'Plass ' + p;
 const tomPlass = (id, plass) => ({ id, plass, navn: '', nr: '', merknad: '', av: true });
 const nyttDyrId = () => Date.now();
 const ORGANER = [1, 2, 3];
@@ -177,10 +180,10 @@ function visMelking() {
     return `<button class="kfôr${linjer.length === 1 ? ' ' + linjer[0][0] : ''}" data-kfor="${sted}" aria-label="${mulig} til ${fôrSted(sted)}: ${linjer.length ? linjer.map(x => x[1]).join(', ') + ', endre' : 'legg inn'}">${linjer.length ? linjer.map(x => x[1]).join('<br>') : '＋ ' + mulig}</button>`;
   };
   const kvigefôr = fôr('kviger');
-  const binge = b => `<div class="binge"><span class="binge-topp"><b>${KALVEBOKSER.includes(b) ? 'Boks ' + b[1] : plassNavn(b)}</b></span>${fôr(b)}${m.kuer.filter(k => k.plass === b).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
+  const binge = (b, i = [b]) => `<div class="binge"><span class="binge-topp"><b>${KALVEBOKSER.includes(b) ? 'Boks ' + b[1] : plassNavn(b)}</b></span>${fôr(i.length > 1 ? 'b12' : b)}${i.flatMap(p => m.kuer.filter(k => k.plass === p)).map(k => `<button class="bingedyr${tilstand(k)}${erMelket(k) ? ' melket' : ''}" data-ku="${k.id}"${trykt(k)}>
       ${nrMerke(k, nrFor(k))}<span>${esc(harNavn(k) ? melkFullt(k) : 'Uten navn')}${merkerFor(k).length ? ' ' + merkerFor(k).map(x => x.ikon).join('') : ''}</span></button>`).join('')}
-    ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ ${KALVEBOKSER.includes(b) ? 'Kalv' : 'Dyr'}</button>` : ''}</div>`;
-  $('fjøsKart').innerHTML = `<div class="binger">${binge('b2')}${binge('b1')}</div>
+    ${kartRediger ? `<button class="nydyr" data-nybinge="${b}" aria-label="Legg til dyr i ${plassNavn(b)}">＋ ${KALVEBOKSER.includes(b) ? 'Kalv' : 'Dyr'}</button>${b === 'b1' ? `<button class="nydyr" id="bingeSlå">${i.length > 1 ? '↕ Del i binge 1 og 2' : '⇅ Slå sammen med binge 2'}</button>` : ''}` : ''}</div>`;
+  $('fjøsKart').innerHTML = `<div class="binger${erSlått() ? ' sammen' : ''}">${erSlått() ? binge('b1', ['b1', 'b2']) : binge('b2') + binge('b1')}</div>
     <div class="fôrbrett"><span>Fôrbrett</span></div>
     <div class="båsrad ekstra${kvigefôr ? ' medfôr' : ''}">${kvigefôr ? `<div class="kvigefôr"><b>Kvigene samlet</b>${kvigefôr}</div>` : ''}${side(17, 20)}</div>
     <div class="gang">Gang</div><div class="gang">Gang</div>
@@ -188,12 +191,12 @@ function visMelking() {
     <div class="båsrad">${side(1, 8)}</div>
     <div class="binger ende">${binge('b4')}${binge('b3')}</div>
     <div class="binger ende høyre">${binge('b6')}${binge('b5')}</div>
-    <div class="kalver" role="group" aria-label="Kalvebokser"><div class="gang">Gang</div><div class="kalvebokser">${KALVEBOKSER.map(binge).join('')}</div></div>`;
+    <div class="kalver" role="group" aria-label="Kalvebokser"><div class="gang">Gang</div><div class="kalvebokser">${KALVEBOKSER.map(b => binge(b)).join('')}</div></div>`;
   const navnPå = x => x === 'kviger' ? 'Kvigene, plass 17–20 samlet' : plassNavn(x);
   const fôrListe = (tittel, rader, enhet) => rader.length ? `<div><b>${tittel}</b>${rader.map(([n, v]) => `<span>${n}<b>${kgTekst(v)} ${enhet}</b></span>`).join('')}${
     rader.length > 1 ? `<span class="sum">Til sammen<b>${kgTekst(rader.reduce((a, x) => a + x[1], 0))} ${enhet}</b></span>` : ''}</div>` : '';
-  const melkRad = type => FÔR_STEDER.filter(x => melkTil(x)?.type === type).map(x => [navnPå(x), melkTil(x).l]);
-  $('kforListe').innerHTML = fôrListe('🌾 Kraftfôr per stell', FÔR_STEDER.filter(kraftfôrKg).map(x => [navnPå(x), kraftfôrKg(x)]), 'kg')
+  const melkRad = type => fôrSteder().filter(x => melkTil(x)?.type === type).map(x => [navnPå(x), melkTil(x).l]);
+  $('kforListe').innerHTML = fôrListe('🌾 Kraftfôr per stell', fôrSteder().filter(kraftfôrKg).map(x => [navnPå(x), kraftfôrKg(x)]), 'kg')
     + fôrListe('🥛 Melk per stell', melkRad('melk'), 'l') + fôrListe('🥛 Råmelk per stell', melkRad('råmelk'), 'l');
   $('melkListe').innerHTML = rader.map((r, i) => {
     if (typeof r === 'string') {
@@ -239,10 +242,11 @@ function åpneKu(id) {
   $('kuFørsteMelk').value = k.førsteMelk ?? 2; visRåmelkSvar();
   $('kuMerknad').value = k.merknad; $('kuAv').checked = k.av; $('kuOrgan').value = k.organ;
   MELK_MERKER.forEach(x => { $(x.valg).checked = !!k[x.felt]; });
+  const her = erSlått() && k.plass === 'b2' ? 'b1' : k.plass;
   $('kuPlass').innerHTML = m.kuer.filter(x => x.plass <= ALLE_PLASSER).map(x => `<option value="${x.plass}">${plassNavn(x.plass)}${
     x === k ? ' (står her)' : harNavn(x) ? ' – bytt med ' + esc(melkFullt(x)) : ''}</option>`).join('') +
-    BINGER.map(b => `<option value="${b}">${plassNavn(b)}${b === k.plass ? ' (står her)' : ''}</option>`).join('');
-  $('kuPlass').value = k.plass;
+    BINGER.filter(b => b !== 'b2' || !erSlått()).map(b => `<option value="${b}">${plassNavn(b)}${b === her ? ' (står her)' : ''}</option>`).join('');
+  $('kuPlass').value = her;
   if (!$('kuDialog').open) $('kuDialog').showModal();
 }
 const endreKu = fn => { endreMelk(m => { const k = m.kuer.find(x => x.id === melkValgt); if (k) fn(k, m); }); visRåmelkSvar(); };
@@ -303,6 +307,7 @@ $('melkRediger').onclick = () => { melkRediger = !melkRediger; visMelking(); };
 // Alle mengder er per stell og samlet for alle dyrene på stedet. Kvigene på plass 17–20 har én felles mengde kraftfôr.
 // _kraftbinger: { kg: { b1: 6, …, kviger: 8 } } · _melkbinger: { l: { k1: { l: 4, type: 'råmelk' }, … } } (egen nøkkel: versjon 70–72 kjenner bare kraftfôret)
 const KFÔR_NØKKEL = '_kraftbinger', KMELK_NØKKEL = '_melkbinger', FÔR_STEDER = [...BINGER.filter(b => !KALVEBOKSER.includes(b)), 'kviger', ...KALVEBOKSER];
+const fôrSteder = () => erSlått() ? ['b12', ...FÔR_STEDER.filter(x => x !== 'b1' && x !== 'b2')] : FÔR_STEDER;
 const fårKraftfôr = sted => !KALVEBOKSER.includes(sted), fårMelk = sted => sted !== 'kviger';
 const kraftfôrKg = sted => tall(data.lager[KFÔR_NØKKEL]?.kg?.[sted]);
 const melkTil = sted => { const x = data.lager[KMELK_NØKKEL]?.l?.[sted]; return tall(x?.l) > 0 ? { l: tall(x.l), type: x.type === 'råmelk' ? 'råmelk' : 'melk' } : null; };
@@ -315,7 +320,7 @@ function lestMengde(id) {
   return t === '' ? 0 : /^\d+(\.\d+)?$/.test(t) && +t <= 500 ? Math.round(+t * 10) / 10 : null;
 }
 function visFôrPerDyr() {
-  const n = melkData().kuer.filter(k => !erTom(k) && (fôrValgt === 'kviger' ? k.plass >= 17 && k.plass <= 20 : k.plass === fôrValgt)).length;
+  const n = melkData().kuer.filter(k => !erTom(k) && (fôrValgt === 'kviger' ? k.plass >= 17 && k.plass <= 20 : fôrValgt === 'b12' ? k.plass === 'b1' || k.plass === 'b2' : k.plass === fôrValgt)).length;
   const per = [[lestMengde('kforKg'), 'kg kraftfôr'], [lestMengde('kforMelk'), 'l ' + document.querySelector('[name=kforType]:checked').value]].filter(x => x[0]).map(([v, e]) => `${fmt(v / n, 1)} ${e}`);
   $('kforFeil').textContent = '';
   $('kforPerDyr').textContent = !n ? 'Ingen dyr er lagt inn her ennå.' : `${n} dyr${per.length ? ` – ${per.join(' og ')} per dyr i snitt` : ''}`;
@@ -344,6 +349,23 @@ $('kforSkjema').onsubmit = e => {
   $('kforDialog').close();
   lagre(); visMelking();
 };
+
+// ---------- Slå sammen eller dele binge 1 og 2 ----------
+$('fjøsKart').addEventListener('click', e => {
+  if (!e.target.closest('#bingeSlå') || !kartRediger) return;
+  const før = JSON.stringify(data), på = !erSlått();
+  let tekst = 'Binge 1 og 2 er delt igjen';
+  if (på) {
+    // Den store bingen får summen. Mengdene for hver binge blir liggende og gjelder igjen når bingen deles
+    const kg = Math.round((kraftfôrKg('b1') + kraftfôrKg('b2')) * 10) / 10, melk = [melkTil('b1'), melkTil('b2')].filter(Boolean);
+    const ulik = melk.length > 1 && melk[0].type !== melk[1].type;   // melk og råmelk kan ikke legges sammen
+    data.lager[KFÔR_NØKKEL] = { kg: { ...data.lager[KFÔR_NØKKEL]?.kg, b12: kg } };
+    data.lager[KMELK_NØKKEL] = { l: { ...data.lager[KMELK_NØKKEL]?.l, b12: { l: ulik ? 0 : Math.round(melk.reduce((s, x) => s + x.l, 0) * 10) / 10, type: melk[0]?.type || 'melk' } } };
+    tekst = 'Binge 1 og 2 er slått sammen' + (ulik ? '. Legg inn melk på nytt: den ene hadde melk og den andre råmelk' : '');
+  }
+  data.lager[SLÅTT_NØKKEL] = { på };
+  lagre(); visMelking(); visAngre(tekst, JSON.parse(før), aktiv);
+});
 
 // ---------- Huk av i kartet ----------
 $('kartRediger').onclick = () => { kartRediger = !kartRediger; visMelking(); };
