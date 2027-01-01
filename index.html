@@ -224,8 +224,8 @@
   #melking .medisin:is(.merke, p) { background:#fde3e0; color:#8a1f1f; } #melking .celle { background:#fff0c9; color:#5f4300; } #melking .råmelk:is(.merke, p) { background:#efe4f7; color:#5a2d78; } #melking .kalv { background:#e3eefa; color:#24527a; }
   #melkMerker p { margin:0 0 6px; padding:8px 10px; border-radius:8px; font-size:.92rem; } #melkMerker:not(:empty) { margin-bottom:12px; }
   #kuDialog label.valg { min-height:36px; margin-top:6px; }
-  #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog, #kforDialog, #ytDialog, #skDialog, #skOppgDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
-  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop, #kforDialog::backdrop, #ytDialog::backdrop, #skDialog::backdrop, #skOppgDialog::backdrop { background:#0007; }
+  #kuDialog, #dyrDialog, #utDialog, #ringDialog, #backupDialog, #kforDialog, #ytDialog, #skDialog, #skOppgDialog, #sprDialog { border:0; border-radius:12px; padding:18px; width:min(420px,calc(100vw - 24px)); color:#222; }
+  #kuDialog::backdrop, #dyrDialog::backdrop, #utDialog::backdrop, #ringDialog::backdrop, #backupDialog::backdrop, #kforDialog::backdrop, #ytDialog::backdrop, #skDialog::backdrop, #skOppgDialog::backdrop, #sprDialog::backdrop { background:#0007; }
   #kuDialog label:not(.valg) { margin-top:12px; } #kuDialog .knapper { margin-top:18px; } #kuDialog .knapper button { flex:1; min-height:48px; }
   #nyVersjon:not([hidden]) { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:60px; padding:8px 14px; border-radius:10px; background:#1f4a28; color:#fff; font-weight:600; box-shadow:0 3px 12px #0005; } #nyVersjonKnapp { background:#fff; color:#1f4a28; min-height:44px; margin:0; }
   /* Gjøremål */
@@ -254,6 +254,15 @@
   #skVenter small, #skGjort small { overflow-wrap:anywhere; } #skVenter small.varsel { color:var(--rød); } #skifter .enkel-liste .ikon { min-width:44px; min-height:44px; }
   #skFilterFelt { margin-bottom:6px; } #skifter summary { cursor:pointer; min-height:32px; color:var(--grønn); } #skHistorikk { margin-top:14px; }
   #skDialog .knapper button, #skOppgDialog .knapper button { flex:1; min-height:48px; }
+  /* Sprøyting */
+  #sprDialog label, #sprInnst label, #sprÅrFelt label { margin-top:12px; } #sprDialog h3 { font-size:.95rem; margin:18px 0 0; color:var(--grønn); } #sprDialog input, #sprDialog select { margin-top:3px; }
+  .spr-to { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; align-items:end; } .spr-to > b { grid-column:1 / -1; margin-top:12px; }
+  .spr-middel { background:var(--lys); border-radius:8px; padding:0 12px 10px; margin-top:8px; } .spr-middel .liten, #sprNyttMiddel { min-height:44px; margin-top:10px; } #sprNyttMiddel { width:100%; }
+  #sprBlanding { border:1.5px solid var(--grønn); border-radius:8px; padding:10px 12px; margin-top:14px; } #sprBlanding p { margin:0; } #sprBlanding p + p { margin-top:10px; } #sprBlanding small { display:block; color:var(--grå); }
+  #sprDialog .knapper button, #sprÅrFelt .knapper button { flex:1; min-height:48px; } #sprInnst { margin-top:14px; }
+  #skListe small.varsel { color:var(--rød); }
+  #sprUtskrift { display:none; }
+  @media print { @page { margin:10mm; } .skriv-journal > *:not(#sprUtskrift) { display:none !important; } .skriv-journal #sprUtskrift { display:block; } #sprUtskrift h1 { font-size:14pt; } #sprUtskrift th, #sprUtskrift td { font-size:6.5pt; padding:2px; border:1px solid #999; overflow-wrap:anywhere; } }
   /* Brunst */
   .kal-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; } .kal-nav b { text-align:center; } .kal-nav button { min-width:48px; min-height:44px; } #kalIdag { width:100%; min-height:44px; margin-top:8px; }
   #brKalender { table-layout:fixed; margin-top:8px; } #brKalender td { vertical-align:top; } #brKalender td + td, #brKalender th + th { border-left:1px solid #ddd; padding-left:10px; }
@@ -576,6 +585,16 @@
       <p class="hint" id="skTom">Legg inn skiftene dine først, så kan du registrere oppgaver på dem.</p>
       <div id="skListe"></div><p class="hint" id="skSum"></p>
       <button type="button" class="br-lagre" id="skNytt">＋ Nytt skifte</button></section>
+    <section id="sprSeksjon"><h2>🧪 Sprøytejournal</h2>
+      <ul id="sprListe" class="enkel-liste"></ul>
+      <div id="sprÅrFelt"><label for="sprÅr">År</label><select id="sprÅr"></select>
+        <div class="knapper"><button type="button" class="sek" id="sprSkriv">🖨️ Skriv ut</button><button type="button" class="sek" id="sprExcel">Last ned til Excel</button></div></div>
+      <details id="sprInnst"><summary><b>Sprøyte og bevis</b></summary>
+        <label for="sprIHvem">Hvem sprøyter vanligvis?</label><input id="sprIHvem" maxlength="60" autocomplete="off">
+        <label for="sprITank">Tanken på sprøyta (liter)</label><input id="sprITank" inputmode="numeric" maxlength="5" autocomplete="off">
+        <label for="sprIBevis">Autorisasjonsbeviset går ut</label><input type="date" id="sprIBevis">
+        <label for="sprITest">Funksjonstesten av sprøyta går ut</label><input type="date" id="sprITest">
+        <p class="hint">Du får varsel på «I dag» når det er under 60 dager igjen.</p></details></section>
     <section id="skGjortSeksjon"><details><summary><b>✓ Gjort (<span id="skGjortAntall"></span>)</b></summary><ul id="skGjort" class="enkel-liste"></ul></details></section>
   </div>
   <dialog id="skDialog" aria-labelledby="skTittel"><form id="skDialogSkjema" novalidate>
@@ -588,6 +607,30 @@
     <div class="knapper"><button type="button" class="sek" id="skAvbryt">Avbryt</button><button>Lagre</button></div>
     <details id="skHistorikk"><summary><b>Dette er gjort her</b></summary><ul id="skHistorikkListe" class="enkel-liste"></ul></details>
     <button type="button" class="sek ut-knapp" id="skSlett"></button>
+  </form></dialog>
+  <dialog id="sprDialog" aria-labelledby="sprTittel"><form id="sprSkjema" novalidate>
+    <h2 id="sprTittel"></h2>
+    <p class="hint" style="margin:0">Etiketten bestemmer dose, behandlingsfrist, verneutstyr og avstand til vann. Les den før du sprøyter.</p>
+    <div id="sprFlater"></div>
+    <h3>Plantevernmidler</h3><div id="sprMidler"></div><datalist id="sprMiddelListe"></datalist>
+    <button type="button" class="sek" id="sprNyttMiddel">＋ Et middel til i samme tank</button>
+    <label for="sprVæske">Væskemengde, liter per daa (valgfritt)</label><input id="sprVæske" inputmode="decimal" maxlength="5" autocomplete="off">
+    <div id="sprBlanding" aria-live="polite"></div>
+    <h3>Når</h3>
+    <div class="spr-to"><div><label for="sprDato">Dato</label><input type="date" id="sprDato"></div><div><label for="sprKl">Klokkeslett</label><input type="time" id="sprKl"></div></div>
+    <label for="sprHvem">Hvem sprøytet?</label><input id="sprHvem" maxlength="60" autocomplete="off">
+    <details id="sprMer" style="margin-top:14px"><summary><b>Vær, vann og vurdering</b></summary>
+      <label for="sprMot">Sprøytet mot</label><input id="sprMot" maxlength="80" autocomplete="off" placeholder="f.eks. høymole">
+      <label for="sprStadium">Hvor langt veksten er kommet (stadium)</label><input id="sprStadium" maxlength="60" autocomplete="off" placeholder="f.eks. BBCH 13 eller 3 blad">
+      <div class="spr-to"><div><label for="sprVind">Vind (m/s)</label><input id="sprVind" inputmode="decimal" maxlength="5" autocomplete="off"></div><div><label for="sprTemp">Temperatur (°C)</label><input id="sprTemp" maxlength="5" autocomplete="off"></div></div>
+      <label for="sprVann">Hensyn til vann</label><input id="sprVann" maxlength="200" autocomplete="off" placeholder="f.eks. 10 m avstand til bekken">
+      <label for="sprIpv">Vurdering før sprøyting (integrert plantevern)</label><input id="sprIpv" maxlength="300" autocomplete="off" placeholder="f.eks. mye høymole, pussing var ikke nok"></details>
+    <div id="sprFristFelt"><label for="sprFrist">Skal være gjort innen</label><input type="date" id="sprFrist"></div>
+    <label for="sprMerknad">Merknad</label><input id="sprMerknad" maxlength="300" autocomplete="off">
+    <p class="varsel" id="sprFeil" role="alert"></p>
+    <button class="br-lagre" id="sprLagre"></button>
+    <div class="knapper"><button type="button" class="sek" id="sprAvbryt">Avbryt</button><button type="button" class="sek" id="sprPlan">Lagre som plan</button></div>
+    <button type="button" class="sek ut-knapp" id="sprSlett"></button>
   </form></dialog>
   <dialog id="skOppgDialog" aria-labelledby="skOppgTittel"><form id="skOppgSkjema" novalidate>
     <h2 id="skOppgTittel"></h2>
@@ -961,8 +1004,9 @@
   <button id="bmLukk" aria-label="Lukk blandemodus">✕</button>
   <div id="bmInnhold"></div>
 </div>
+<div id="sprUtskrift"></div>
 <script>
-const VERSJON = '78 (01.01.2027)';
+const VERSJON = '79 (01.01.2027)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
@@ -3331,7 +3375,7 @@ function byttResept(i) {
 
 // ---------- Varsler samlet ----------
 function samleVarsler() {
-  const v = [...(window.melkVarsler?.() || []), ...(window.brunstVarsler?.() || []), ...(window.ytelseVarsler?.() || []), ...(window.skifteVarsler?.() || [])];
+  const v = [...(window.melkVarsler?.() || []), ...(window.brunstVarsler?.() || []), ...(window.ytelseVarsler?.() || []), ...(window.skifteVarsler?.() || []), ...(window.sprøyteVarsler?.() || [])];
   const sett = new Set();
   data.resepter.forEach((r, ri) => {
     const navn = r.navn || 'Uten navn';
@@ -3609,6 +3653,7 @@ async function oppdaterApp() {
 <script src="utmeldt.js"></script>
 <script src="ytelse.js"></script>
 <script src="skifter.js"></script>
+<script src="sproyting.js"></script>
 <script src="idag.js"></script>
 <script src="backup.js"></script>
 <script type="module" src="sync.js"></script>

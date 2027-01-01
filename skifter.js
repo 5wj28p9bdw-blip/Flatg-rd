@@ -3,9 +3,10 @@
 // { skifter: [{ id, navn, daa, vekst, engår }], oppgaver: [{ id, skifte, hva, frist, merknad, gjort }] } – gjort = datoen den ble gjort, '' mens den venter
 const SK_NØKKEL = '_skifter', MAKS_SK_GJORT = 1000;
 const SK_FORSLAG = ['Gjødsle', 'Kjøre møkk', 'Kalke', 'Pløye', 'Harve', 'Så', 'Tromle', 'Slå', 'Presse', 'Sprøyte', 'Pusse beite', 'Gjerde'];
-const skData = () => ({ skifter: data.lager[SK_NØKKEL]?.skifter || [], oppgaver: data.lager[SK_NØKKEL]?.oppgaver || [] });
+const skData = () => ({ skifter: data.lager[SK_NØKKEL]?.skifter || [], oppgaver: data.lager[SK_NØKKEL]?.oppgaver || [], innst: data.lager[SK_NØKKEL]?.innst || {} });   // innst: se sproyting.js
 const skSkifte = id => skData().skifter.find(s => s.id === id);
 const skNavn = id => skSkifte(id)?.navn || 'Ukjent skifte';
+const skOppgSkifte = o => skSkifte(o.skifte)?.navn || o.spr?.navn || 'Ukjent skifte';
 const skSortert = () => [...skData().skifter].sort((a, b) => a.navn.localeCompare(b.navn, 'nb', { numeric: true }));
 // Nærmeste frist først, de uten frist til slutt
 const skVenter = () => skData().oppgaver.filter(o => !o.gjort).sort((a, b) => (a.frist || '9').localeCompare(b.frist || '9') || skNavn(a.skifte).localeCompare(skNavn(b.skifte), 'nb', { numeric: true }));
@@ -19,7 +20,7 @@ let skValgte = new Set(), skFilter = '', skId = null, skOppgId = null;
 function endreSk(fn, angre) {
   const før = JSON.stringify(data), d = structuredClone(skData());
   fn(d);
-  const forGamle = new Set(d.oppgaver.filter(o => o.gjort).sort((a, b) => b.gjort.localeCompare(a.gjort)).slice(MAKS_SK_GJORT).map(o => o.id));
+  const forGamle = new Set(d.oppgaver.filter(o => o.gjort && !o.spr).sort((a, b) => b.gjort.localeCompare(a.gjort)).slice(MAKS_SK_GJORT).map(o => o.id));
   if (forGamle.size) d.oppgaver = d.oppgaver.filter(o => !forGamle.has(o.id));
   data.lager[SK_NØKKEL] = d;
   lagre(); visSkifter();
@@ -48,18 +49,19 @@ function visSkifter() {
   $('skVenter').innerHTML = v.map(o => `<li><label class="valg"><input type="checkbox" data-skgjort="${esc(o.id)}"><span><b>${esc(o.hva)}</b> – ${esc(skNavn(o.skifte))}${
     o.frist ? `<small class="${dagerTil(o.frist) < 0 ? 'varsel' : ''}">${skFrist(o.frist)}</small>` : ''}${o.merknad ? `<small>${esc(o.merknad)}</small>` : ''}</span></label>
     <button class="ikon" data-skoppg="${esc(o.id)}" aria-label="Endre ${esc(o.hva)} på ${esc(skNavn(o.skifte))}">✏️</button></li>`).join('') || '<li>Ingen oppgaver venter.</li>';
+  window.visSprøyting?.();
   $('skGjortAntall').textContent = g.length;
   $('skGjort').innerHTML = g.map(o => skGjortRad(o, true)).join('') || '<li>Ingenting er gjort på dette skiftet ennå.</li>';
   $('skListe').innerHTML = l.map(s => {
     const n = venter.filter(o => o.skifte === s.id).length, siste = gjort.find(o => o.skifte === s.id);
     return `<button type="button" class="br-rad" data-skifte="${esc(s.id)}"><span><b>${esc(s.navn)}</b><small>${esc([skDaa(s), skVekstTekst(s)].filter(Boolean).join(' · '))}</small>${
-      siste ? `<small>Sist: ${esc(siste.hva)} ${visDato(siste.gjort)}</small>` : ''}</span><span class="br-dato">${n ? `<b>${n} å gjøre</b>` : ''}</span></button>`;
+      siste ? `<small>Sist: ${esc(siste.hva)} ${visDato(siste.gjort)}</small>` : ''}${window.sprSperreTekst?.(s.id) || ''}</span><span class="br-dato">${n ? `<b>${n} å gjøre</b>` : ''}</span></button>`;
   }).join('');
   const sum = l.reduce((a, s) => a + (s.daa || 0), 0);
   $('skSum').textContent = sum ? `Til sammen ${fmt(sum, Number.isInteger(sum) ? 0 : 1)} daa på ${l.length} ${l.length === 1 ? 'skifte' : 'skifter'}.` : '';
 }
-const skGjortRad = (o, medSkifte) => `<li><span><b>${esc(o.hva)}</b>${medSkifte ? ` – ${esc(skNavn(o.skifte))}` : ''}<small>${visDato(o.gjort)}${o.merknad ? ' · ' + esc(o.merknad) : ''}</small></span>
-  ${medSkifte ? `<button class="ikon" data-skoppg="${esc(o.id)}" aria-label="Endre ${esc(o.hva)} på ${esc(skNavn(o.skifte))}">✏️</button>` : ''}</li>`;
+const skGjortRad = (o, medSkifte) => `<li><span><b>${esc(o.hva)}</b>${medSkifte ? ` – ${esc(skOppgSkifte(o))}` : ''}${o.spr ? `<small>${esc(o.spr.midler.map(m => m.navn).join(' + '))}</small>` : ''}<small>${visDato(o.gjort)}${o.merknad ? ' · ' + esc(o.merknad) : ''}</small></span>
+  ${medSkifte ? `<button class="ikon" data-skoppg="${esc(o.id)}" aria-label="Endre ${esc(o.hva)} på ${esc(skOppgSkifte(o))}">✏️</button>` : ''}</li>`;
 
 $('skForslag').innerHTML = SK_FORSLAG.map(f => `<button type="button" class="sek">${f}</button>`).join('');
 $('skForslag').onclick = e => { const b = e.target.closest('button'); if (b) $('skHva').value = b.textContent; };
@@ -74,6 +76,7 @@ $('skSkjema').onsubmit = e => {
   $('skFeil').textContent = feil;
   if (feil) return;
   const gjort = e.submitter?.id === 'skAltGjort' ? iDag() : '';
+  if (gjort && erSprøyting({ hva })) return åpneSprøyting({ skifter: valgte, hva, frist, merknad });   // journalen må fylles ut
   skValgte.clear();
   for (const id of ['skHva', 'skFrist', 'skMerknad']) $(id).value = '';
   endreSk(d => { for (const skifte of valgte) d.oppgaver.push({ id: nyId(), skifte, hva, frist, merknad, gjort }); },
@@ -81,6 +84,7 @@ $('skSkjema').onsubmit = e => {
 };
 $('skVenter').addEventListener('change', e => {
   const o = skData().oppgaver.find(x => x.id === e.target.dataset.skgjort);
+  if (o && erSprøyting(o)) { e.target.checked = false; return åpneSprøyting({ id: o.id }); }   // journalen må fylles ut
   if (o) endreSk(d => { d.oppgaver.find(x => x.id === o.id).gjort = iDag(); }, `${o.hva} på ${skNavn(o.skifte)} er gjort`);
 });
 $('skifter').addEventListener('click', e => {
@@ -93,6 +97,7 @@ $('skifter').addEventListener('click', e => {
 function åpneSkOppgave(id) {
   const o = skData().oppgaver.find(x => x.id === id);
   if (!o) return;
+  if (erSprøyting(o)) return åpneSprøyting({ id });
   skOppgId = id;
   $('skOppgTittel').textContent = skNavn(o.skifte);
   $('skOppgHva').value = o.hva; $('skOppgFrist').value = o.frist || ''; $('skOppgGjort').value = o.gjort || ''; $('skOppgMerknad').value = o.merknad || '';
@@ -116,7 +121,7 @@ $('skOppgSlett').onclick = () => {
 
 // ---------- Nytt skifte, eller endre et som finnes ----------
 function skSlettTekst(bekreft) {
-  const n = skData().oppgaver.filter(o => o.skifte === skId).length, b = $('skSlett');
+  const n = skData().oppgaver.filter(o => o.skifte === skId && !(o.spr && o.gjort)).length, b = $('skSlett');
   b.dataset.bekreft = bekreft ? '1' : '';
   b.textContent = bekreft ? `Trykk igjen for å slette${n ? ` skiftet og ${n} ${n === 1 ? 'oppgave' : 'oppgaver'}` : ''}` : 'Slett skiftet';
 }
@@ -148,7 +153,8 @@ $('skSlett').onclick = () => {
   if (!$('skSlett').dataset.bekreft) return skSlettTekst(true);
   const navn = skNavn(skId);
   $('skDialog').close();
-  endreSk(d => { d.skifter = d.skifter.filter(s => s.id !== skId); d.oppgaver = d.oppgaver.filter(o => o.skifte !== skId); }, `${navn} er slettet`);
+  endreSk(d => { d.skifter = d.skifter.filter(s => s.id !== skId); d.oppgaver = d.oppgaver.filter(o => o.skifte !== skId || (o.spr && o.gjort));   // sprøytejournalen skal oppbevares
+  }, `${navn} er slettet`);
 };
 for (const [dialog, avbryt] of [['skDialog', 'skAvbryt'], ['skOppgDialog', 'skOppgAvbryt']]) $(avbryt).onclick = () => $(dialog).close();
 visSkifter();
