@@ -1,6 +1,6 @@
 // Skifter: jordene på gården, oppgavene som skal gjøres på dem, og hva som er gjort når.
 // Bruker globale funksjoner/variabler fra index.html og brunst.js.
-// { skifter: [{ id, navn, daa, vekst }], oppgaver: [{ id, skifte, hva, frist, merknad, gjort }] } – gjort = datoen den ble gjort, '' mens den venter
+// { skifter: [{ id, navn, daa, vekst, engår }], oppgaver: [{ id, skifte, hva, frist, merknad, gjort }] } – gjort = datoen den ble gjort, '' mens den venter
 const SK_NØKKEL = '_skifter', MAKS_SK_GJORT = 1000;
 const SK_FORSLAG = ['Gjødsle', 'Kjøre møkk', 'Kalke', 'Pløye', 'Harve', 'Så', 'Tromle', 'Slå', 'Presse', 'Sprøyte', 'Pusse beite', 'Gjerde'];
 const skData = () => ({ skifter: data.lager[SK_NØKKEL]?.skifter || [], oppgaver: data.lager[SK_NØKKEL]?.oppgaver || [] });
@@ -11,6 +11,8 @@ const skSortert = () => [...skData().skifter].sort((a, b) => a.navn.localeCompar
 const skVenter = () => skData().oppgaver.filter(o => !o.gjort).sort((a, b) => (a.frist || '9').localeCompare(b.frist || '9') || skNavn(a.skifte).localeCompare(skNavn(b.skifte), 'nb', { numeric: true }));
 const skGjort = () => skData().oppgaver.filter(o => o.gjort).sort((a, b) => b.gjort.localeCompare(a.gjort));
 const skDaa = s => s.daa > 0 ? `${fmt(s.daa, Number.isInteger(s.daa) ? 0 : 1)} daa` : '';
+// «2. års eng» sier alt at det er eng, så da vises ikke «Eng» i tillegg
+const skVekstTekst = s => [s.engår && /^eng$/i.test(s.vekst || '') ? '' : s.vekst, s.engår ? `${s.engår}. års eng` : ''].filter(Boolean).join(' · ');
 let skValgte = new Set(), skFilter = '', skId = null, skOppgId = null;
 
 // Med angretekst kan endringen angres
@@ -50,7 +52,7 @@ function visSkifter() {
   $('skGjort').innerHTML = g.map(o => skGjortRad(o, true)).join('') || '<li>Ingenting er gjort på dette skiftet ennå.</li>';
   $('skListe').innerHTML = l.map(s => {
     const n = venter.filter(o => o.skifte === s.id).length, siste = gjort.find(o => o.skifte === s.id);
-    return `<button type="button" class="br-rad" data-skifte="${esc(s.id)}"><span><b>${esc(s.navn)}</b><small>${esc([skDaa(s), s.vekst].filter(Boolean).join(' · '))}</small>${
+    return `<button type="button" class="br-rad" data-skifte="${esc(s.id)}"><span><b>${esc(s.navn)}</b><small>${esc([skDaa(s), skVekstTekst(s)].filter(Boolean).join(' · '))}</small>${
       siste ? `<small>Sist: ${esc(siste.hva)} ${visDato(siste.gjort)}</small>` : ''}</span><span class="br-dato">${n ? `<b>${n} å gjøre</b>` : ''}</span></button>`;
   }).join('');
   const sum = l.reduce((a, s) => a + (s.daa || 0), 0);
@@ -123,7 +125,7 @@ function åpneSkifte(id) {
   if (id && !s) return;
   skId = s?.id ?? null;
   $('skTittel').textContent = s ? s.navn : 'Nytt skifte';
-  $('skNavn').value = s?.navn ?? ''; $('skDaa').value = s?.daa ? String(s.daa).replace('.', ',') : ''; $('skVekst').value = s?.vekst ?? '';
+  $('skNavn').value = s?.navn ?? ''; $('skDaa').value = s?.daa ? String(s.daa).replace('.', ',') : ''; $('skVekst').value = s?.vekst ?? ''; $('skEngår').value = s?.engår || '';
   $('skDialogFeil').textContent = '';
   $('skHistorikk').hidden = !gjort.length;
   $('skHistorikkListe').innerHTML = gjort.map(o => skGjortRad(o, false)).join('');
@@ -138,7 +140,7 @@ $('skDialogSkjema').onsubmit = e => {
     : daaTekst && !/^\d+([.,]\d+)?$/.test(daaTekst) ? 'Arealet må være et tall, f.eks. 12,5.' : '';
   $('skDialogFeil').textContent = feil;
   if (feil) return;
-  const ny = { navn, daa, vekst: $('skVekst').value.trim() };
+  const ny = { navn, daa, vekst: $('skVekst').value.trim(), engår: +$('skEngår').value || 0 };
   $('skDialog').close();
   endreSk(d => { const s = d.skifter.find(x => x.id === skId); if (s) Object.assign(s, ny); else d.skifter.push({ id: nyId(), ...ny }); });
 };

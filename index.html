@@ -248,7 +248,7 @@
   /* Skifter */
   #skifter { padding-bottom:70px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:0 14px; align-items:start; }
   #skifter fieldset label { position:relative; margin:0; color:#222; } #skifter .br-typer span { overflow-wrap:anywhere; }
-  #skSkjema > label, #skDialog label, #skOppgDialog label { margin-top:12px; } #skifter input { min-height:44px; } #skifter .br-lagre { margin-top:8px; }
+  #skSkjema > label, #skDialog label, #skOppgDialog label { margin-top:12px; } #skifter input, #skifter select { min-height:44px; } #skifter .br-lagre { margin-top:8px; }
   #skForslag { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } #skForslag button { min-height:44px; padding:6px 12px; }
   #skVenter label.valg { flex:1; min-height:48px; margin:0; font-size:1rem; } #skVenter label.valg input { flex:none; width:26px; height:26px; min-height:0; margin-right:12px; }
   #skVenter small, #skGjort small { overflow-wrap:anywhere; } #skVenter small.varsel { color:var(--rød); } #skifter .enkel-liste .ikon { min-width:44px; min-height:44px; }
@@ -583,6 +583,7 @@
     <label for="skNavn">Navn</label><input id="skNavn" maxlength="40" autocomplete="off" placeholder="f.eks. Storåkeren">
     <label for="skDaa">Areal i dekar (valgfritt)</label><input id="skDaa" inputmode="decimal" maxlength="7" autocomplete="off">
     <label for="skVekst">Hva vokser der? (valgfritt)</label><input id="skVekst" maxlength="40" autocomplete="off" placeholder="f.eks. eng, bygg eller beite">
+    <label for="skEngår">Engår</label><select id="skEngår"><option value="">Ikke valgt</option><option value="1">1. års eng</option><option value="2">2. års eng</option><option value="3">3. års eng</option><option value="4">4. års eng</option><option value="5">5. års eng</option></select>
     <p class="varsel" id="skDialogFeil" role="alert"></p>
     <div class="knapper"><button type="button" class="sek" id="skAvbryt">Avbryt</button><button>Lagre</button></div>
     <details id="skHistorikk"><summary><b>Dette er gjort her</b></summary><ul id="skHistorikkListe" class="enkel-liste"></ul></details>
@@ -961,7 +962,7 @@
   <div id="bmInnhold"></div>
 </div>
 <script>
-const VERSJON = '77 (01.01.2027)';
+const VERSJON = '78 (01.01.2027)';
 const NØKKEL = 'forblanding_data_v2';
 const STANDARD = {
   navn: 'Eksempel melkeku',
